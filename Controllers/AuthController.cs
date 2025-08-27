@@ -24,7 +24,8 @@ namespace AppOdontologia.Controllers
         [HttpPost("login")]
         public IActionResult Login(LoginRequest request)
         {
-            var usuario = usuarios.SingleOrDefault(u => u.UsuarioNombre == request.UsuarioNombre && u.Password == request.Password);
+            var usuario = usuarios
+                .SingleOrDefault(u => u.UsuarioNombre == request.UsuarioNombre && u.Password == request.Password);
             if (usuario == null)
             {
                 return Unauthorized("Credenciales inválidas");
