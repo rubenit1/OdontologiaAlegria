@@ -4,7 +4,18 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-
+// 1. Agregar la política de CORS
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowAngular",
+        policy => policy.WithOrigins(
+                "http://localhost:4200",        // Angular en dev
+                "https://tudominio-angular.com" // si luego tienes front en producción
+            )
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+        );
+});
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
@@ -39,6 +50,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseCors("AllowAngular"); // 2. Usar la política de CORS
 app.UseAuthentication();
 app.UseAuthorization();
 
