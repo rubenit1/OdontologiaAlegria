@@ -37,8 +37,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
-// ... lo que ya tienes (JWT, Swagger)
-builder.Services.AddScoped<IAseguradorasRepo, AseguradorasRepo>();    
+// Inyección de dependencias de repositorios
+builder.Services.AddScoped<IAseguradorasRepo, AseguradorasRepo>();
+builder.Services.AddScoped<CalidadRepo>();
 
 var app = builder.Build();
 

@@ -1,9 +1,11 @@
 // Controllers/AseguradorasController.cs
 using DTOs.Aseguradoras;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize] // Require authentication for all endpoints
 public class AseguradorasController : ControllerBase
 {
     private readonly IAseguradorasRepo _repo;
