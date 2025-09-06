@@ -47,6 +47,7 @@ builder.Services.AddScoped<CalidadRepo>();
 builder.Services.AddScoped<CanalConfirmacionRepo>();
 builder.Services.AddScoped<ConsultorioRepo>();
 builder.Services.AddScoped<SedeRepo>();
+builder.Services.AddScoped<EspecialidadRepo>();
 
 var app = builder.Build();
 
