@@ -40,6 +40,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 // Inyección de dependencias de repositorios
 builder.Services.AddScoped<IAseguradorasRepo, AseguradorasRepo>();
 builder.Services.AddScoped<CalidadRepo>();
+builder.Services.AddScoped<CanalConfirmacionRepo>();
 
 var app = builder.Build();
 
