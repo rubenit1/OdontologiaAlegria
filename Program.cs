@@ -42,6 +42,7 @@ builder.Services.AddScoped<IAseguradorasRepo, AseguradorasRepo>();
 builder.Services.AddScoped<CalidadRepo>();
 builder.Services.AddScoped<CanalConfirmacionRepo>();
 builder.Services.AddScoped<ConsultorioRepo>();
+builder.Services.AddScoped<SedeRepo>();
 
 var app = builder.Build();
 
