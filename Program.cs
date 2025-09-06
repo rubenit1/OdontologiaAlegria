@@ -51,6 +51,7 @@ builder.Services.AddScoped<EspecialidadRepo>();
 builder.Services.AddScoped<EstadoCitaRepo>();
 builder.Services.AddScoped<EstadoCivilRepo>();
 builder.Services.AddScoped<GeneroRepo>();
+builder.Services.AddScoped<MaterialRepo>();
 
 var app = builder.Build();
 
