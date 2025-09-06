@@ -50,6 +50,7 @@ builder.Services.AddScoped<SedeRepo>();
 builder.Services.AddScoped<EspecialidadRepo>();
 builder.Services.AddScoped<EstadoCitaRepo>();
 builder.Services.AddScoped<EstadoCivilRepo>();
+builder.Services.AddScoped<GeneroRepo>();
 
 var app = builder.Build();
 
