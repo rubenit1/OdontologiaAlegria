@@ -49,6 +49,7 @@ builder.Services.AddScoped<ConsultorioRepo>();
 builder.Services.AddScoped<SedeRepo>();
 builder.Services.AddScoped<EspecialidadRepo>();
 builder.Services.AddScoped<EstadoCitaRepo>();
+builder.Services.AddScoped<EstadoCivilRepo>();
 
 var app = builder.Build();
 
