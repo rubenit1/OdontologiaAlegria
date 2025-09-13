@@ -57,6 +57,7 @@ builder.Services.AddScoped<PadecimientoCatalogoRepo>();
 builder.Services.AddScoped<PiezaDentalRepo>();
 builder.Services.AddScoped<PreferenciaCatalogoRepo>();
 builder.Services.AddScoped<ProcedimientoRepo>();
+builder.Services.AddScoped<ResultadoConfirmacionRepo>();
 builder.Services.AddScoped<RolRepo>();
 builder.Services.AddScoped<SedeRepo>();
 builder.Services.AddScoped<TipoSangreRepo>();
