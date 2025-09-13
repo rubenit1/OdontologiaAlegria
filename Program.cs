@@ -56,6 +56,7 @@ builder.Services.AddScoped<TipoSangreRepo>();
 builder.Services.AddScoped<RolRepo>();
 builder.Services.AddScoped<ProcedimientoRepo>();
 builder.Services.AddScoped<PreferenciaCatalogoRepo>();
+builder.Services.AddScoped<PiezaDentalRepo>();
 
 var app = builder.Build();
 
