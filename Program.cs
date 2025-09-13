@@ -51,6 +51,7 @@ builder.Services.AddScoped<EstadoCitaRepo>();
 builder.Services.AddScoped<EstadoCivilRepo>();
 builder.Services.AddScoped<GeneroRepo>();
 builder.Services.AddScoped<MaterialRepo>();
+builder.Services.AddScoped<OrigenPacienteRepo>();
 builder.Services.AddScoped<PadecimientoCatalogoRepo>();
 builder.Services.AddScoped<PiezaDentalRepo>();
 builder.Services.AddScoped<PreferenciaCatalogoRepo>();
