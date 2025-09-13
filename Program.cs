@@ -46,17 +46,18 @@ builder.Services.AddScoped<IAseguradorasRepo, AseguradorasRepo>();
 builder.Services.AddScoped<CalidadRepo>();
 builder.Services.AddScoped<CanalConfirmacionRepo>();
 builder.Services.AddScoped<ConsultorioRepo>();
-builder.Services.AddScoped<SedeRepo>();
 builder.Services.AddScoped<EspecialidadRepo>();
 builder.Services.AddScoped<EstadoCitaRepo>();
 builder.Services.AddScoped<EstadoCivilRepo>();
 builder.Services.AddScoped<GeneroRepo>();
 builder.Services.AddScoped<MaterialRepo>();
-builder.Services.AddScoped<TipoSangreRepo>();
-builder.Services.AddScoped<RolRepo>();
-builder.Services.AddScoped<ProcedimientoRepo>();
-builder.Services.AddScoped<PreferenciaCatalogoRepo>();
+builder.Services.AddScoped<PadecimientoCatalogoRepo>();
 builder.Services.AddScoped<PiezaDentalRepo>();
+builder.Services.AddScoped<PreferenciaCatalogoRepo>();
+builder.Services.AddScoped<ProcedimientoRepo>();
+builder.Services.AddScoped<RolRepo>();
+builder.Services.AddScoped<SedeRepo>();
+builder.Services.AddScoped<TipoSangreRepo>();
 
 var app = builder.Build();
 
