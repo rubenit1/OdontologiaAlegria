@@ -52,6 +52,7 @@ builder.Services.AddScoped<EstadoCitaRepo>();
 builder.Services.AddScoped<EstadoCivilRepo>();
 builder.Services.AddScoped<GeneroRepo>();
 builder.Services.AddScoped<MaterialRepo>();
+builder.Services.AddScoped<TipoSangreRepo>();
 
 var app = builder.Build();
 
