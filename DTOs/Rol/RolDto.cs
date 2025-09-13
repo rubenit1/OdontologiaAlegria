@@ -1,3 +1,4 @@
+namespace DTOs.Rol;
 public sealed class RolDto
 {
     public int Id { get; set; }

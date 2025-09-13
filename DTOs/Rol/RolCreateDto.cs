@@ -1,3 +1,4 @@
+namespace DTOs.Rol;
 public sealed class RolCreateDto
 {
     public string Nombre { get; set; } = default!;

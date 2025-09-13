@@ -1,3 +1,4 @@
+namespace DTOs.Rol;
 public sealed class RolUpdateDto
 {
     public string? Nombre { get; set; }
