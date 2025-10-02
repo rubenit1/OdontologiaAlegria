@@ -63,6 +63,7 @@ builder.Services.AddScoped<ResultadoConfirmacionRepo>();
 builder.Services.AddScoped<RolRepo>();
 builder.Services.AddScoped<SedeRepo>();
 builder.Services.AddScoped<TipoSangreRepo>();
+builder.Services.AddScoped<OdontologoRepo>();
 // quedan pendientes por realizar estado pago y lista precio, ultimo confuso.
 var app = builder.Build();
 
