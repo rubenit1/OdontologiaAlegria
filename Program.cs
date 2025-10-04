@@ -45,6 +45,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 builder.Services.AddScoped<IAseguradorasRepo, AseguradorasRepo>();
 builder.Services.AddScoped<CalidadRepo>();
 builder.Services.AddScoped<CanalConfirmacionRepo>();
+builder.Services.AddScoped<CitaRepo>();
 builder.Services.AddScoped<ConsultorioRepo>();
 builder.Services.AddScoped<EspecialidadRepo>();
 builder.Services.AddScoped<EstadoCitaRepo>();
