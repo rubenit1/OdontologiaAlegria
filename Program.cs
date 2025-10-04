@@ -14,7 +14,7 @@ builder.Services.AddCors(options =>
     //)
     options.AddPolicy("AllowAllDev", // Renombrar la política
 policy => policy.AllowAnyOrigin()
-    .AllowAnyHeader()
+            .AllowAnyHeader()
             .AllowAnyMethod()
         );
 });
