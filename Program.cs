@@ -10,7 +10,7 @@ builder.Services.AddCors(options =>
     options.AddPolicy("AllowAngular",
         policy => policy.WithOrigins(
                 "http://localhost:4200",        // Angular en dev
-                "https://tudominio-angular.com" // si luego tienes front en producción
+                "https://clinicasalegria.vercel.app" // si luego tienes front en producción
             )
             .AllowAnyHeader()
             .AllowAnyMethod()
