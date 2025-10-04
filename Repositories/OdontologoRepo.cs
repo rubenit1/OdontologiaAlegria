@@ -36,136 +36,186 @@ public sealed class OdontologoRepo
     private static object TvpSedes(IEnumerable<int>? ids)
         => BuildIntTvp("sede_id", ids ?? Array.Empty<int>()).AsTableValuedParameter(TVP_SEDE);
 
-    // Crea odontólogo. El SP devuelve Mensaje + id del nuevo registro.
-    public async Task<(bool ok, string mensaje, int? id)> CrearAsync(OdontologoCreateDto dto)
+    // Crea odontólogo. El SP puede devolver (Mensaje, id) o (Mensaje, Codigo)
+public async Task<(bool ok, string mensaje, int? id)> CrearAsync(OdontologoCreateDto dto)
+{
+    try
     {
         using var conn = new SqlConnection(_cs);
 
-        var result = await conn.QueryFirstOrDefaultAsync<CreateMsg>(
-            SP,
-            new
-            {
-                opcion = 'C',
-                id = (int?)null,
-                usuario_id = dto.Usuario_Id,
-                nombre = dto.Nombre,
-                apellido = dto.Apellido,
-                matricula = dto.Matricula,
-                estado = dto.Estado,
-                especialidades = TvpEspecialidades(dto.Especialidades),
-                sedes = TvpSedes(dto.Sedes)
-            },
-            commandType: CommandType.StoredProcedure);
+        var p = new DynamicParameters();
+        p.Add("opcion", 'C');
+        p.Add("id", (int?)null);
+        p.Add("usuario_id", dto.Usuario_Id);
+        p.Add("nombre", dto.Nombre);
+        p.Add("apellido", dto.Apellido);
+        p.Add("matricula", dto.Matricula);
+        p.Add("estado", dto.Estado);
+        p.Add("especialidades",
+            BuildIntTvp("especialidad_id", dto.Especialidades ?? Array.Empty<int>())
+            .AsTableValuedParameter(TVP_ESPECIALIDAD));
+        p.Add("sedes",
+            BuildIntTvp("sede_id", dto.Sedes ?? Array.Empty<int>())
+            .AsTableValuedParameter(TVP_SEDE));
 
-        // Si por alguna razón no viene id, reporta como error genérico
-        return result is null
-            ? (false, "No se recibió respuesta del procedimiento.", null)
-            : (true, result.Mensaje, result.id);
+        // Tipo flexible para cubrir ambas formas del SELECT en el SP
+        var row = await conn.QueryFirstOrDefaultAsync<CrearFlexible>(
+            SP, p, commandType: CommandType.StoredProcedure);
+
+        if (row is null)
+            return (false, "No se recibió respuesta del procedimiento.", null);
+
+        // Si viene Código (>=400) lo tratamos como error de negocio
+        if (row.Codigo is >= 400)
+            return (false, row.Mensaje, null);
+
+        // Success: debe venir id
+        return (true, row.Mensaje, row.id);
     }
+    catch (SqlException ex)
+    {
+        throw new InvalidOperationException($"Fallo {SP} (C): {ex.Message}", ex);
+    }
+}
 
-    // Listar activos
+// Tipo interno flexible para mapear ambos casos sin fallar
+private sealed class CrearFlexible
+{
+    public string Mensaje { get; set; } = string.Empty;
+    public int? id { get; set; }        // cuando crea OK
+    public int? Codigo { get; set; }    // cuando el SP devuelve error de negocio
+}
+    // Listar activos (opción 'R')
     public async Task<IEnumerable<OdontologoDto>> ListarActivosAsync()
     {
-        using var conn = new SqlConnection(_cs);
-        return await conn.QueryAsync<OdontologoDto>(
-            SP,
-            new
-            {
-                opcion = 'R',
-                id = (int?)null,
-                usuario_id = (int?)null,
-                nombre = (string?)null,
-                apellido = (string?)null,
-                matricula = (string?)null,
-                estado = (bool?)null,
-                especialidades = TvpEspecialidades(Array.Empty<int>()), // requerido por la firma
-                sedes = TvpSedes(Array.Empty<int>())
-            },
-            commandType: CommandType.StoredProcedure);
+        try
+        {
+            using var conn = new SqlConnection(_cs);
+
+            var p = new DynamicParameters();
+            p.Add("opcion", 'R');
+            p.Add("id", (int?)null);
+            p.Add("usuario_id", (int?)null);
+            p.Add("nombre", (string?)null);
+            p.Add("apellido", (string?)null);
+            p.Add("matricula", (string?)null);
+            p.Add("estado", (bool?)null);
+            p.Add("especialidades",
+                BuildIntTvp("especialidad_id", Array.Empty<int>())
+                .AsTableValuedParameter(TVP_ESPECIALIDAD));
+            p.Add("sedes",
+                BuildIntTvp("sede_id", Array.Empty<int>())
+                .AsTableValuedParameter(TVP_SEDE));
+
+            return await conn.QueryAsync<OdontologoDto>(
+                SP, p, commandType: CommandType.StoredProcedure);
+        }
+        catch (SqlException ex)
+        {
+            throw new InvalidOperationException($"Fallo {SP} (R): {ex.Message}", ex);
+        }
     }
 
-    // Obtener por id
+    // Obtener por id (el SP retorna 3 result sets; leemos el primero y drenamos los demás)
     public async Task<OdontologoDto?> ObtenerAsync(int id)
     {
-        using var conn = new SqlConnection(_cs);
-        return await conn.QueryFirstOrDefaultAsync<OdontologoDto>(
-            SP,
-            new
-            {
-                opcion = 'I',
-                id,
-                usuario_id = (int?)null,
-                nombre = (string?)null,
-                apellido = (string?)null,
-                matricula = (string?)null,
-                estado = (bool?)null,
-                especialidades = TvpEspecialidades(Array.Empty<int>()),
-                sedes = TvpSedes(Array.Empty<int>())
-            },
-            commandType: CommandType.StoredProcedure);
+        try
+        {
+            using var conn = new SqlConnection(_cs);
+
+            var p = new DynamicParameters();
+            p.Add("opcion", 'I');
+            p.Add("id", id);
+            p.Add("usuario_id", (int?)null);
+            p.Add("nombre", (string?)null);
+            p.Add("apellido", (string?)null);
+            p.Add("matricula", (string?)null);
+            p.Add("estado", (bool?)null);
+            p.Add("especialidades",
+                BuildIntTvp("especialidad_id", Array.Empty<int>())
+                .AsTableValuedParameter(TVP_ESPECIALIDAD));
+            p.Add("sedes",
+                BuildIntTvp("sede_id", Array.Empty<int>())
+                .AsTableValuedParameter(TVP_SEDE));
+
+            using var multi = await conn.QueryMultipleAsync(
+                SP, p, commandType: CommandType.StoredProcedure);
+
+            var od = await multi.ReadFirstOrDefaultAsync<OdontologoDto?>();
+            _ = await multi.ReadAsync<dynamic>(); // drenar 2º RS
+            _ = await multi.ReadAsync<dynamic>(); // drenar 3º RS
+
+            return od;
+        }
+        catch (SqlException ex)
+        {
+            throw new InvalidOperationException($"Fallo {SP} (I): {ex.Message}", ex);
+        }
     }
 
     // Actualizar (sincroniza relaciones con MERGE, según el SP)
     public async Task<(bool ok, string mensaje, int? codigo)> ActualizarAsync(int id, OdontologoUpdateDto dto)
     {
-        using var conn = new SqlConnection(_cs);
+        try
+        {
+            using var conn = new SqlConnection(_cs);
 
-        // Si el cliente no quiere tocar las relaciones, pasamos TVP con los valores actuales? El SP exige TVP.
-        // Convención: null = no tocar → enviamos TVP vacío para que el SP NO desactive nada?
-        // OJO: con el SP actual, enviar vacío DESACTIVA todas; por eso:
-        // - null => reenviamos TVP vacío PERO el SP desactivaría todo. Para evitarlo, definimos:
-        //   * null => enviamos el mismo valor "null" no es posible en TVP. Alternativa: exigir que el cliente mande listas.
-        // Para mantener tu lógica explícita y segura: si es null => no tocar → reenviamos las colecciones como "listas actuales".
-        // Como no hay end-point para leer relaciones, aquí optamos por:
-        // - null => enviamos TVP vacío y DOCUMENTAMOS que el backend desactivará todas si envías vacío.
-        // Recomendación: en tu consumo, envía siempre las listas deseadas (aunque sea vacías).
-        var tvpEsp = dto.Especialidades is null
-            ? TvpEspecialidades(Array.Empty<int>())  // ver comentario arriba
-            : TvpEspecialidades(dto.Especialidades);
+            var p = new DynamicParameters();
+            p.Add("opcion", 'U');
+            p.Add("id", id);
+            p.Add("usuario_id", (int?)null);
+            p.Add("nombre", dto.Nombre);
+            p.Add("apellido", dto.Apellido);
+            p.Add("matricula", dto.Matricula);
+            p.Add("estado", dto.Estado);
+            p.Add("especialidades",
+                BuildIntTvp("especialidad_id", dto.Especialidades ?? Array.Empty<int>())
+                .AsTableValuedParameter(TVP_ESPECIALIDAD));
+            p.Add("sedes",
+                BuildIntTvp("sede_id", dto.Sedes ?? Array.Empty<int>())
+                .AsTableValuedParameter(TVP_SEDE));
 
-        var tvpSed = dto.Sedes is null
-            ? TvpSedes(Array.Empty<int>())
-            : TvpSedes(dto.Sedes);
+            var pm = await conn.QueryFirstOrDefaultAsync<ProcMsg>(
+                SP, p, commandType: CommandType.StoredProcedure);
 
-        var pm = await conn.QueryFirstOrDefaultAsync<ProcMsg>(
-            SP,
-            new
-            {
-                opcion = 'U',
-                id,
-                usuario_id = (int?)null,
-                nombre = dto.Nombre,
-                apellido = dto.Apellido,
-                matricula = dto.Matricula,
-                estado = dto.Estado,
-                especialidades = tvpEsp,
-                sedes = tvpSed
-            },
-            commandType: CommandType.StoredProcedure);
-
-        return Map(pm);
+            return Map(pm);
+        }
+        catch (SqlException ex)
+        {
+            throw new InvalidOperationException($"Fallo {SP} (U): {ex.Message}", ex);
+        }
     }
 
     // Desactivar (borrado lógico + desactivar relaciones)
     public async Task<(bool ok, string mensaje, int? codigo)> DesactivarAsync(int id)
     {
-        using var conn = new SqlConnection(_cs);
-        var pm = await conn.QueryFirstOrDefaultAsync<ProcMsg>(
-            SP,
-            new
-            {
-                opcion = 'D',
-                id,
-                usuario_id = (int?)null,
-                nombre = (string?)null,
-                apellido = (string?)null,
-                matricula = (string?)null,
-                estado = (bool?)null,
-                especialidades = TvpEspecialidades(Array.Empty<int>()), // firma obliga
-                sedes = TvpSedes(Array.Empty<int>())
-            },
-            commandType: CommandType.StoredProcedure);
+        try
+        {
+            using var conn = new SqlConnection(_cs);
 
-        return Map(pm);
+            var p = new DynamicParameters();
+            p.Add("opcion", 'D');
+            p.Add("id", id);
+            p.Add("usuario_id", (int?)null);
+            p.Add("nombre", (string?)null);
+            p.Add("apellido", (string?)null);
+            p.Add("matricula", (string?)null);
+            p.Add("estado", (bool?)null);
+            p.Add("especialidades",
+                BuildIntTvp("especialidad_id", Array.Empty<int>())
+                .AsTableValuedParameter(TVP_ESPECIALIDAD));
+            p.Add("sedes",
+                BuildIntTvp("sede_id", Array.Empty<int>())
+                .AsTableValuedParameter(TVP_SEDE));
+
+            var pm = await conn.QueryFirstOrDefaultAsync<ProcMsg>(
+                SP, p, commandType: CommandType.StoredProcedure);
+
+            return Map(pm);
+        }
+        catch (SqlException ex)
+        {
+            throw new InvalidOperationException($"Fallo {SP} (D): {ex.Message}", ex);
+        }
     }
 }
