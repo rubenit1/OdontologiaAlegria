@@ -7,16 +7,14 @@ var builder = WebApplication.CreateBuilder(args);
 // 1. Agregar la política de CORS
 builder.Services.AddCors(options =>
 {
-    //options.AddPolicy("AllowAngular",
-    //  policy => policy.WithOrigins(
-    //        "http://localhost:4200",        // Angular en dev
-    //      "https://tudominio-angular.com" // si luego tienes front en producción
-    //)
-    options.AddPolicy("AllowAllDev", // Renombrar la política
-policy => policy.AllowAnyOrigin()
-            .AllowAnyHeader()
-            .AllowAnyMethod()
-        );
+    options.AddPolicy("AllowAngular",
+    policy => policy.WithOrigins(
+            "http://localhost:4200",        // Angular en dev
+            "https://clinicasalegria.vercel.app" // si luego tienes front en producción
+        )
+        .AllowAnyHeader()
+        .AllowAnyMethod()
+    );
 });
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
