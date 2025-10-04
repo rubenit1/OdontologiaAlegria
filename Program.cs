@@ -66,6 +66,7 @@ builder.Services.AddScoped<TipoSangreRepo>();
 builder.Services.AddScoped<OdontologoRepo>();
 builder.Services.AddScoped<MaterialEsperaRepo>();
 builder.Services.AddScoped<PacienteRepo>();
+builder.Services.AddScoped<UsuarioRepo>();
 // quedan pendientes por realizar estado pago y lista precio, ultimo confuso.
 var app = builder.Build();
 
