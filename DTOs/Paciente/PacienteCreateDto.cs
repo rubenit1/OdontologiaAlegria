@@ -1,4 +1,5 @@
-﻿public sealed class PacienteCreateDto
+﻿namespace DTOs.Paciente;
+public sealed class PacienteCreateDto
 {
     public string Nombre { get; set; } = default!;
     public string Apellido { get; set; } = default!;
