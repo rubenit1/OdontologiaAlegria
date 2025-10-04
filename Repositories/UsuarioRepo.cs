@@ -10,23 +10,25 @@ public sealed class UsuarioRepo
 
     public UsuarioRepo(IConfiguration cfg) => _cs = cfg.GetConnectionString("DefaultConnection")!;
 
-    private sealed record CreateMsg(string Mensaje, int? id);
+    // Usamos UN SOLO record para mapear las 2 columnas que devuelve el SP (Mensaje, Codigo/ID)
     private sealed record ProcMsg(string Mensaje, int? Codigo);
 
-    private static (bool ok, string mensaje) MapOk(ProcMsg? pm)
-        => (pm is null || !(pm.Codigo is >= 400)) ? (true, pm?.Mensaje ?? "OK")
-                                                  : (false, pm.Mensaje);
+    // Helper Unificado: Mapea mensajes de éxito/error (usado por U y D).
+    // Si Codigo es < 400, es éxito (ok=true) y el código es null, de lo contrario es error.
+    private static (bool ok, string mensaje, int? codigo) Map(ProcMsg? pm)
+        => pm is null
+            ? (true, "Operación exitosa.", null)
+            : (!(pm.Codigo is >= 400), pm.Mensaje, pm.Codigo);
 
-    // Crea usuario. Devuelve el id del nuevo registro.
-    public async Task<(bool ok, string mensaje, int? id)> CrearAsync(UsuarioCreateDto dto)
+    // C: Crea usuario. Devuelve el ID en caso de éxito O el Código de error.
+    public async Task<(bool ok, string mensaje, int? idOrCode)> CrearAsync(UsuarioCreateDto dto)
     {
         using var conn = new SqlConnection(_cs);
-        var res = await conn.QueryFirstOrDefaultAsync<CreateMsg>(
+        var res = await conn.QueryFirstOrDefaultAsync<ProcMsg>(
             SP,
             new
             {
                 opcion = 'C',
-                id = (int?)null,
                 nombre_usuario = dto.Nombre_Usuario,
                 password_hash = dto.Password_Hash,
                 rol_id = dto.Rol_Id,
@@ -35,51 +37,42 @@ public sealed class UsuarioRepo
             },
             commandType: CommandType.StoredProcedure);
 
-        return res is null
-            ? (false, "No se recibió respuesta del procedimiento.", null)
-            : (true, res.Mensaje, res.id);
+        if (res is null)
+            return (false, "No se recibió respuesta del procedimiento.", 500);
+
+        // El SP devuelve el ID del nuevo usuario en 'Codigo' (un valor < 400, típicamente > 0).
+        if (res.Codigo.HasValue && res.Codigo.Value < 400)
+        {
+            // ÉXITO: Codigo es el nuevo ID.
+            return (true, res.Mensaje, res.Codigo);
+        }
+
+        // FALLO: Codigo es un código de error (400, 409, 500).
+        return (false, res.Mensaje, res.Codigo);
     }
 
-    // Lista de usuarios activos (R)
+    // R: Lista de usuarios activos
     public async Task<IEnumerable<UsuarioListDto>> ListarActivosAsync()
     {
         using var conn = new SqlConnection(_cs);
         return await conn.QueryAsync<UsuarioListDto>(
             SP,
-            new
-            {
-                opcion = 'R',
-                id = (int?)null,
-                nombre_usuario = (string?)null,
-                password_hash = (string?)null,
-                rol_id = (int?)null,
-                email = (string?)null,
-                estado = (bool?)null
-            },
+            new { opcion = 'R' },
             commandType: CommandType.StoredProcedure);
     }
 
-    // Detalle por id (I)
+    // I: Detalle por id 
     public async Task<UsuarioDetailDto?> ObtenerAsync(int id)
     {
         using var conn = new SqlConnection(_cs);
         return await conn.QueryFirstOrDefaultAsync<UsuarioDetailDto>(
             SP,
-            new
-            {
-                opcion = 'I',
-                id,
-                nombre_usuario = (string?)null,
-                password_hash = (string?)null,
-                rol_id = (int?)null,
-                email = (string?)null,
-                estado = (bool?)null
-            },
+            new { opcion = 'I', id },
             commandType: CommandType.StoredProcedure);
     }
 
-    // Actualizar (U)
-    public async Task<(bool ok, string mensaje)> ActualizarAsync(int id, UsuarioUpdateDto dto)
+    // U: Actualizar 
+    public async Task<(bool ok, string mensaje, int? codigo)> ActualizarAsync(int id, UsuarioUpdateDto dto)
     {
         using var conn = new SqlConnection(_cs);
         var pm = await conn.QueryFirstOrDefaultAsync<ProcMsg>(
@@ -96,27 +89,18 @@ public sealed class UsuarioRepo
             },
             commandType: CommandType.StoredProcedure);
 
-        return MapOk(pm);
+        return Map(pm);
     }
 
-    // Desactivar (D)
-    public async Task<(bool ok, string mensaje)> DesactivarAsync(int id)
+    // D: Desactivar (soft delete)
+    public async Task<(bool ok, string mensaje, int? codigo)> DesactivarAsync(int id)
     {
         using var conn = new SqlConnection(_cs);
         var pm = await conn.QueryFirstOrDefaultAsync<ProcMsg>(
             SP,
-            new
-            {
-                opcion = 'D',
-                id,
-                nombre_usuario = (string?)null,
-                password_hash = (string?)null,
-                rol_id = (int?)null,
-                email = (string?)null,
-                estado = (bool?)null
-            },
+            new { opcion = 'D', id },
             commandType: CommandType.StoredProcedure);
 
-        return MapOk(pm);
+        return Map(pm);
     }
 }
