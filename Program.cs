@@ -72,6 +72,9 @@ builder.Services.AddScoped<PacienteAlergiaMedRepo>();
 builder.Services.AddScoped<PacienteMedicamentoActualRepo>();
 builder.Services.AddScoped<PacientePadecimientoRepo>();
 builder.Services.AddScoped<PacientePreferenciaRepo>();
+builder.Services.AddScoped<PacienteSeguroRepo>();
+builder.Services.AddScoped<TratamientoRepo>();
+builder.Services.AddScoped<PlanTratamientoRepo>();
 // quedan pendientes por realizar estado pago y lista precio, ultimo confuso.
 var app = builder.Build();
 
