@@ -1,30 +1,21 @@
-using System.Data;
 using Dapper;
-using Microsoft.Data.SqlClient;
 using DTOs.Usuario;
+using Microsoft.Data.SqlClient;
+using System.Data;
 
 public sealed class UsuarioRepo
 {
     private readonly string _cs;
     private const string SP = "dbo.sp_crud_usuario";
-
     public UsuarioRepo(IConfiguration cfg) => _cs = cfg.GetConnectionString("DefaultConnection")!;
 
-    // Usamos UN SOLO record para mapear las 2 columnas que devuelve el SP (Mensaje, Codigo/ID)
-    private sealed record ProcMsg(string Mensaje, int? Codigo);
+    private sealed record ProcMsg(string Mensaje, int? Codigo, int? Id);
 
-    // Helper Unificado: Mapea mensajes de éxito/error (usado por U y D).
-    // Si Codigo es < 400, es éxito (ok=true) y el código es null, de lo contrario es error.
-    private static (bool ok, string mensaje, int? codigo) Map(ProcMsg? pm)
-        => pm is null
-            ? (true, "Operación exitosa.", null)
-            : (!(pm.Codigo is >= 400), pm.Mensaje, pm.Codigo);
-
-    // C: Crea usuario. Devuelve el ID en caso de éxito O el Código de error.
-    public async Task<(bool ok, string mensaje, int? idOrCode)> CrearAsync(UsuarioCreateDto dto)
+    // C: Crear usuario
+    public async Task<(string mensaje, int? codigo, int? id)> CrearAsync(UsuarioCreateDto dto)
     {
         using var conn = new SqlConnection(_cs);
-        var res = await conn.QueryFirstOrDefaultAsync<ProcMsg>(
+        var pm = await conn.QueryFirstOrDefaultAsync<ProcMsg>(
             SP,
             new
             {
@@ -37,21 +28,14 @@ public sealed class UsuarioRepo
             },
             commandType: CommandType.StoredProcedure);
 
-        if (res is null)
-            return (false, "No se recibió respuesta del procedimiento.", 500);
+        // Si no hubo respuesta del SP
+        if (pm is null)
+            return ("No se recibió respuesta del procedimiento.", 500, null);
 
-        // El SP devuelve el ID del nuevo usuario en 'Codigo' (un valor < 400, típicamente > 0).
-        if (res.Codigo.HasValue && res.Codigo.Value < 400)
-        {
-            // ÉXITO: Codigo es el nuevo ID.
-            return (true, res.Mensaje, res.Codigo);
-        }
-
-        // FALLO: Codigo es un código de error (400, 409, 500).
-        return (false, res.Mensaje, res.Codigo);
+        // Devolvemos directamente lo que venga del SP
+        return (pm.Mensaje, pm.Codigo, pm.Id);
     }
 
-    // R: Lista de usuarios activos
     public async Task<IEnumerable<UsuarioListDto>> ListarActivosAsync()
     {
         using var conn = new SqlConnection(_cs);
@@ -61,7 +45,6 @@ public sealed class UsuarioRepo
             commandType: CommandType.StoredProcedure);
     }
 
-    // I: Detalle por id 
     public async Task<UsuarioDetailDto?> ObtenerAsync(int id)
     {
         using var conn = new SqlConnection(_cs);
@@ -71,8 +54,7 @@ public sealed class UsuarioRepo
             commandType: CommandType.StoredProcedure);
     }
 
-    // U: Actualizar 
-    public async Task<(bool ok, string mensaje, int? codigo)> ActualizarAsync(int id, UsuarioUpdateDto dto)
+    public async Task<(string mensaje, int? codigo, int? id)> ActualizarAsync(int id, UsuarioUpdateDto dto)
     {
         using var conn = new SqlConnection(_cs);
         var pm = await conn.QueryFirstOrDefaultAsync<ProcMsg>(
@@ -89,11 +71,13 @@ public sealed class UsuarioRepo
             },
             commandType: CommandType.StoredProcedure);
 
-        return Map(pm);
+        if (pm is null)
+            return ("No se recibió respuesta del procedimiento.", 500, null);
+
+        return (pm.Mensaje, pm.Codigo, pm.Id);
     }
 
-    // D: Desactivar (soft delete)
-    public async Task<(bool ok, string mensaje, int? codigo)> DesactivarAsync(int id)
+    public async Task<(string mensaje, int? codigo, int? id)> DesactivarAsync(int id)
     {
         using var conn = new SqlConnection(_cs);
         var pm = await conn.QueryFirstOrDefaultAsync<ProcMsg>(
@@ -101,6 +85,9 @@ public sealed class UsuarioRepo
             new { opcion = 'D', id },
             commandType: CommandType.StoredProcedure);
 
-        return Map(pm);
+        if (pm is null)
+            return ("No se recibió respuesta del procedimiento.", 500, null);
+
+        return (pm.Mensaje, pm.Codigo, pm.Id);
     }
 }
