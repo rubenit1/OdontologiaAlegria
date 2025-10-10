@@ -13,6 +13,19 @@ public sealed class PacientesController : ControllerBase
     {
         _repo = repo;
     }
+    // GET /api/pacientes/buscar_referido
+    [HttpGet("buscar")]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(IEnumerable<PacienteBusquedaDto>))]
+    public async Task<ActionResult<IEnumerable<PacienteBusquedaDto>>> Buscar([FromQuery] string termino)
+    {
+        if (string.IsNullOrWhiteSpace(termino))
+        {
+            return Ok(Enumerable.Empty<PacienteBusquedaDto>());
+        }
+
+        var pacientes = await _repo.BuscarAsync(termino);
+        return Ok(pacientes);
+    }
 
     // GET /api/pacientes
     [HttpGet]

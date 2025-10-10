@@ -147,4 +147,20 @@ public sealed class PacienteRepo
 
         return Map(pm);
     }
+
+    public async Task<IEnumerable<PacienteBusquedaDto>> BuscarAsync(string terminoBusqueda)
+    {
+        using var conn = new SqlConnection(_cs);
+        var parameters = new { termino_busqueda = terminoBusqueda };
+
+       
+        var pacientes = await conn.QueryAsync<PacienteBusquedaDto>(
+            "dbo.sp_buscar_paciente_referido", // <-- El nombre que le diste a tu SP
+            parameters,
+            commandType: CommandType.StoredProcedure
+        );
+
+        return pacientes;
+    }
+    // =================================================================
 }
