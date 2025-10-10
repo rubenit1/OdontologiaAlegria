@@ -27,6 +27,7 @@ public sealed class PacienteDto
     public string? OrigenNombre { get; set; }   // Opción I
 
     public int? ReferidoPorPacienteId { get; set; } // Opción I
+    public string? ReferidoPorNombre { get; set; }
 
     public int? SedeId { get; set; }
     public string? SedeNombre { get; set; }      // Opcion R - I

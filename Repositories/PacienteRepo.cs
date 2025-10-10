@@ -162,5 +162,16 @@ public sealed class PacienteRepo
 
         return pacientes;
     }
+
+    public async Task<PacienteBusquedaDto?> ObtenerNombrePorIdAsync(int id)
+    {
+        using var conn = new SqlConnection(_cs);
+        var parameters = new { id };
+        return await conn.QueryFirstOrDefaultAsync<PacienteBusquedaDto>(
+            "dbo.sp_get_paciente_nombre_por_id",
+            parameters,
+            commandType: CommandType.StoredProcedure
+        );
+    }
     // =================================================================
 }

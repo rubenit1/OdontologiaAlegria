@@ -51,6 +51,19 @@ public sealed class PacientesController : ControllerBase
 
         return Ok(paciente);
     }
+    // GET /api/pacientes/{id}/nombre_referido
+    [HttpGet("{id:int}/nombre")]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(PacienteBusquedaDto))]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<PacienteBusquedaDto>> GetNombrePorId(int id)
+    {
+        var paciente = await _repo.ObtenerNombrePorIdAsync(id);
+        if (paciente is null)
+        {
+            return NotFound();
+        }
+        return Ok(paciente);
+    }
 
     // POST /api/pacientes
     [HttpPost]
