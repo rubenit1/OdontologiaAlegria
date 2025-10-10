@@ -1,5 +1,12 @@
 using AppOdontologia.Services;
+using MailKit;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+
+
+// Configuración de correo (MailSettings)
+builder.Services.Configure<MailSettings>(
+    builder.Configuration.GetSection("MailSettings"));
+builder.Services.AddTransient<IEmailService, EmailService>();
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -75,6 +82,9 @@ builder.Services.AddScoped<PacientePreferenciaRepo>();
 builder.Services.AddScoped<PacienteSeguroRepo>();
 builder.Services.AddScoped<TratamientoRepo>();
 builder.Services.AddScoped<PlanTratamientoRepo>();
+builder.Services.Configure<MailSettings>(builder.Configuration.GetSection("MailSettings"));
+builder.Services.AddTransient<MailService>();
+
 // quedan pendientes por realizar estado pago y lista precio, ultimo confuso.
 var app = builder.Build();
 

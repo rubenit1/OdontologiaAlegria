@@ -61,6 +61,60 @@ public sealed class CitaController : ControllerBase
                   : ToHttp(code, msg);
     }
 
+
+    // POST /api/cita/crear_con_confirmacion
+    public class CitasController : ControllerBase
+    {
+        private readonly CitaRepo _citaRepo;
+        private readonly MailService _mailService;
+
+        public CitasController(CitaRepo citaRepo, MailService mailService)
+        {
+            _citaRepo = citaRepo;
+            _mailService = mailService;
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> CrearCita(CitaCreateDto dto)
+        {
+            // 1. Guarda la cita en la base de datos
+            var (ok, mensaje, nuevaCitaId) = await _citaRepo.CrearAsync(dto);
+
+            if (!ok || !nuevaCitaId.HasValue)
+            {
+                return BadRequest(new { Mensaje = mensaje });
+            }
+
+            // 2. Obtiene los datos completos de la cita recién creada
+            var datosCita = await _citaRepo.ObtenerDatosParaCorreoAsync(nuevaCitaId.Value);
+
+            if (datosCita != null)
+            {
+                try
+                {
+                    // 3. Intenta enviar el correo
+                    await _mailService.SendAppointmentConfirmationAsync(
+                        datosCita.PacienteEmail,
+                        datosCita.PacienteNombre,
+                        datosCita.Fecha,
+                        datosCita.HoraInicio,
+                        datosCita.HoraFin,
+                        datosCita.OdontologoNombre,
+                        datosCita.SedeNombre
+                    );
+                }
+                catch (Exception ex)
+                {
+                    // Si el correo falla, no canceles la operación.
+                    // Solo registra el error para que puedas revisarlo después.
+                    Console.WriteLine($"Error al enviar correo de confirmación: {ex.Message}");
+                }
+            }
+
+            // La cita se creó con éxito, independientemente de si el correo se envió o no.
+            return StatusCode(201, new { id = nuevaCitaId.Value });
+        }
+    }
     // Helper para mapear el código de error/negocio del SP al resultado HTTP
     private ObjectResult ToHttp(int? codigo, string mensaje) => codigo switch
     {

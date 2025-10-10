@@ -3,6 +3,7 @@ using Dapper;
 using Microsoft.Data.SqlClient;
 using DTOs.Cita;
 
+
 public sealed class CitaRepo
 {
     private readonly string _cs;
@@ -124,6 +125,17 @@ public sealed class CitaRepo
         );
 
         return Map(pm);
+    }
+
+    public async Task<CitaEmailDetailsDto?> ObtenerDatosParaCorreoAsync(int citaId)
+    {
+        using var conn = new SqlConnection(_cs);
+        var parameters = new { cita_id = citaId };
+        return await conn.QueryFirstOrDefaultAsync<CitaEmailDetailsDto>(
+            "sp_get_cita_details_for_email",
+            parameters,
+            commandType: CommandType.StoredProcedure
+        );
     }
 
     // D: Cancelar (soft delete)
