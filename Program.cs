@@ -1,31 +1,31 @@
 using AppOdontologia.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.IdentityModel.Tokens;
-using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// ✅ Política de CORS: permitir TODOS los orígenes, headers y métodos
+// Add services to the container.
+// 1. Agregar la política de CORS
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("AllowAll",
-        policy => policy
-            .AllowAnyOrigin()
-            .AllowAnyHeader()
-            .AllowAnyMethod()
+    options.AddPolicy("AllowAngular",
+    policy => policy.WithOrigins(
+            "http://localhost:4200",        // Angular en dev
+            "https://clinicasalegria.vercel.app" // si luego tienes front en producción
+        )
+        .AllowAnyHeader()
+        .AllowAnyMethod()
     );
 });
-
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-// ✅ Configuración de JWT
+// Configuraci�n de JWT
 builder.Services.AddScoped<JwtService>();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
-        options.TokenValidationParameters = new TokenValidationParameters
+        options.TokenValidationParameters = new Microsoft.IdentityModel.Tokens.TokenValidationParameters
         {
             ValidateIssuer = true,
             ValidateAudience = true,
@@ -33,16 +33,15 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateIssuerSigningKey = true,
             ValidIssuer = builder.Configuration["Jwt:Issuer"],
             ValidAudience = builder.Configuration["Jwt:Audience"],
-            IssuerSigningKey = new SymmetricSecurityKey(
-                Encoding.UTF8.GetBytes(
-                    builder.Configuration["Jwt:Key"] ??
-                    throw new InvalidOperationException("JWT Key is not configured.")
+            IssuerSigningKey = new Microsoft.IdentityModel.Tokens.SymmetricSecurityKey(
+                System.Text.Encoding.UTF8.GetBytes(
+                    builder.Configuration["Jwt:Key"] ?? throw new InvalidOperationException("JWT Key is not configured.")
                 )
             )
         };
     });
 
-// ✅ Inyección de dependencias de repositorios
+// Inyección de dependencias de repositorios
 builder.Services.AddScoped<IAseguradorasRepo, AseguradorasRepo>();
 builder.Services.AddScoped<CalidadRepo>();
 builder.Services.AddScoped<CanalConfirmacionRepo>();
@@ -76,10 +75,10 @@ builder.Services.AddScoped<PacientePreferenciaRepo>();
 builder.Services.AddScoped<PacienteSeguroRepo>();
 builder.Services.AddScoped<TratamientoRepo>();
 builder.Services.AddScoped<PlanTratamientoRepo>();
-
+// quedan pendientes por realizar estado pago y lista precio, ultimo confuso.
 var app = builder.Build();
 
-// ✅ Swagger solo en desarrollo
+// Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -87,10 +86,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-
-// ✅ Importante: activar la política global de CORS antes de Auth
-app.UseCors("AllowAll");
-
+app.UseCors("AllowAngular"); // 2. Usar la política de CORS
 app.UseAuthentication();
 app.UseAuthorization();
 
