@@ -9,7 +9,7 @@ public sealed class PacienteDto
     public string? Direccion { get; set; }
     public string? Email { get; set; }
     public string? Telefono { get; set; }
-    public DateOnly? FechaNacimiento { get; set; }
+    public DateTime? FechaNacimiento { get; set; }
     public DateTime FechaRegistro { get; set; }
     public bool Estado { get; set; }
 
