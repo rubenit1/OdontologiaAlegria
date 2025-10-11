@@ -1,38 +1,40 @@
 using AppOdontologia.Services;
 using MailKit;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-
-
-// Configuración de correo (MailSettings)
-builder.Services.Configure<MailSettings>(
-    builder.Configuration.GetSection("MailSettings"));
-builder.Services.AddTransient<IEmailService, EmailService>();
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-// 1. Agregar la política de CORS
+// ====================== CONFIGURACIÓN DE CORREO ======================
+builder.Services.Configure<MailSettings>(
+    builder.Configuration.GetSection("MailSettings"));
+builder.Services.AddTransient<MailService>();
+
+// ====================== CORS ======================
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("AllowAngular",
-    policy => policy.WithOrigins(
-            "http://localhost:4200",        // Angular en dev
-            "https://clinicasalegria.vercel.app" // si luego tienes front en producción
+    options.AddPolicy("AllowAngular", policy =>
+        policy.WithOrigins(
+            "http://localhost:4200",
+            "https://clinicasalegria.vercel.app"
         )
         .AllowAnyHeader()
         .AllowAnyMethod()
     );
 });
+
+// ====================== CONTROLADORES & SWAGGER ======================
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-// Configuraci�n de JWT
+// ====================== JWT ======================
 builder.Services.AddScoped<JwtService>();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
-        options.TokenValidationParameters = new Microsoft.IdentityModel.Tokens.TokenValidationParameters
+        options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
             ValidateAudience = true,
@@ -40,15 +42,14 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateIssuerSigningKey = true,
             ValidIssuer = builder.Configuration["Jwt:Issuer"],
             ValidAudience = builder.Configuration["Jwt:Audience"],
-            IssuerSigningKey = new Microsoft.IdentityModel.Tokens.SymmetricSecurityKey(
-                System.Text.Encoding.UTF8.GetBytes(
-                    builder.Configuration["Jwt:Key"] ?? throw new InvalidOperationException("JWT Key is not configured.")
-                )
+            IssuerSigningKey = new SymmetricSecurityKey(
+                Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]
+                    ?? throw new InvalidOperationException("JWT Key is not configured."))
             )
         };
     });
 
-// Inyección de dependencias de repositorios
+// ====================== REPOSITORIOS ======================
 builder.Services.AddScoped<IAseguradorasRepo, AseguradorasRepo>();
 builder.Services.AddScoped<CalidadRepo>();
 builder.Services.AddScoped<CanalConfirmacionRepo>();
@@ -82,13 +83,10 @@ builder.Services.AddScoped<PacientePreferenciaRepo>();
 builder.Services.AddScoped<PacienteSeguroRepo>();
 builder.Services.AddScoped<TratamientoRepo>();
 builder.Services.AddScoped<PlanTratamientoRepo>();
-builder.Services.Configure<MailSettings>(builder.Configuration.GetSection("MailSettings"));
-builder.Services.AddTransient<MailService>();
 
-// quedan pendientes por realizar estado pago y lista precio, ultimo confuso.
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+// ====================== MIDDLEWARE ======================
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -96,10 +94,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-app.UseCors("AllowAngular"); // 2. Usar la política de CORS
+app.UseCors("AllowAngular");
 app.UseAuthentication();
 app.UseAuthorization();
-
 app.MapControllers();
-
 app.Run();
