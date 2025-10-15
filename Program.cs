@@ -83,6 +83,8 @@ builder.Services.AddScoped<PacientePreferenciaRepo>();
 builder.Services.AddScoped<PacienteSeguroRepo>();
 builder.Services.AddScoped<TratamientoRepo>();
 builder.Services.AddScoped<PlanTratamientoRepo>();
+builder.Services.AddScoped<RolesPermisosRepo>();
+builder.Services.AddScoped<PermisosRepo>();
 
 var app = builder.Build();
 
