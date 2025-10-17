@@ -37,8 +37,6 @@ public class MailService
         string location)
     {
         var subject = "Confirmación de Cita - Clínica Dental Alegría";
-
-        // ✅ CORRECCIÓN: Se usa un formato de hora explícito y seguro.
         var hora = $"{startTime.Hours:D2}:{startTime.Minutes:D2}";
         var htmlBody = $@"
             <h3>Hola {patientName},</h3>
@@ -63,8 +61,6 @@ public class MailService
         string location)
     {
         var subject = "Aviso de Reagendamiento de Cita - Clínica Dental Alegría";
-
-        // ✅ CORRECCIÓN: Se usa un formato de hora explícito y seguro.
         var hora = $"{newStartTime.Hours:D2}:{newStartTime.Minutes:D2}";
         var htmlBody = $@"
             <h3>Hola {patientName},</h3>
@@ -88,8 +84,6 @@ public class MailService
         string location)
     {
         var subject = "Aviso de Actualización de Cita - Clínica Dental Alegría";
-
-        // ✅ CORRECCIÓN: Se usa un formato de hora explícito y seguro.
         var hora = $"{startTime.Hours:D2}:{startTime.Minutes:D2}";
         var htmlBody = $@"
             <h3>Hola {patientName},</h3>
@@ -141,7 +135,6 @@ public class MailService
         var htmlPart = new TextPart("html") { Text = htmlBody };
         var calendarPart = new TextPart("calendar") { Text = icsString };
 
-        // ✅ CORRECCIÓN: Se asegura de no duplicar los parámetros del ContentType.
         if (!calendarPart.ContentType.Parameters.Contains("method"))
             calendarPart.ContentType.Parameters.Add("method", "REQUEST");
         else
@@ -164,5 +157,37 @@ public class MailService
         await smtp.SendAsync(message);
         await smtp.DisconnectAsync(true);
     }
-}
 
+    // --- 👇 MÉTODO NUEVO AÑADIDO ---
+    public async Task SendCancellationNotificationAsync(
+        string toEmail,
+        string patientName,
+        DateTime appointmentDate,
+        TimeSpan startTime)
+    {
+        var subject = "Aviso de Cancelación de Cita - Clínica Dental Alegría";
+        var hora = $"{startTime.Hours:D2}:{startTime.Minutes:D2}";
+
+        var htmlBody = $@"
+            <h3>Hola {patientName},</h3>
+            <p>Te informamos que tu cita en la <strong>Clínica Dental Alegría</strong> ha sido <strong>CANCELADA</strong>.</p>
+            <p>Detalles de la cita cancelada:</p>
+            <ul>
+                <li><strong>Fecha:</strong> {appointmentDate:dd/MM/yyyy}</li>
+                <li><strong>Hora:</strong> {hora} hrs</li>
+            </ul>
+            <p>Si deseas programar una nueva cita, no dudes en contactarnos.</p>";
+
+        var message = new MimeMessage();
+        message.From.Add(new MailboxAddress(_mailSettings.DisplayName, _mailSettings.Mail));
+        message.To.Add(MailboxAddress.Parse(toEmail));
+        message.Subject = subject;
+        message.Body = new TextPart("html") { Text = htmlBody };
+
+        using var smtp = new SmtpClient();
+        await smtp.ConnectAsync(_mailSettings.Host, _mailSettings.Port, SecureSocketOptions.StartTls);
+        await smtp.AuthenticateAsync(_mailSettings.Mail, _mailSettings.Password);
+        await smtp.SendAsync(message);
+        await smtp.DisconnectAsync(true);
+    }
+}

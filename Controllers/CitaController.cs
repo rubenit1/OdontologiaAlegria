@@ -1,10 +1,11 @@
+using AppOdontologia.Services;
+using DTOs.Cita;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using DTOs.Cita;
-using AppOdontologia.Services;
+using Microsoft.Extensions.Options;
 using System;
-using System.Threading.Tasks;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 
 [ApiController]
 [Route("api/[controller]")]
@@ -46,20 +47,16 @@ public sealed class CitaController : ControllerBase
         return ToHttp(idOrCode, msg);
     }
 
-    // ✅ ===================================================================
-    // ✅ ENDPOINT MODIFICADO: Ahora actualiza la BD y envía correo.
-    // ✅ ===================================================================
+    // PUT /api/cita/{id}
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Put(int id, [FromBody] CitaUpdateDto dto)
     {
-        // 1. Actualiza la cita en la base de datos
         var (ok, msg, code) = await _repo.ActualizarAsync(id, dto);
         if (!ok)
         {
-            return ToHttp(code, msg); // Devuelve NotFound, Conflict, etc. si falla
+            return ToHttp(code, msg);
         }
 
-        // 2. Si la actualización fue exitosa, intenta enviar el correo
         string? errorCorreo = null;
         bool emailEnviado = false;
         var datosCita = await _repo.ObtenerDatosParaCorreoAsync(id);
@@ -68,7 +65,6 @@ public sealed class CitaController : ControllerBase
         {
             try
             {
-                // Llama al NUEVO método para notificar la actualización
                 await _mailService.SendUpdateNotificationAsync(
                     datosCita.PacienteEmail,
                     datosCita.PacienteNombre,
@@ -82,25 +78,51 @@ public sealed class CitaController : ControllerBase
             }
             catch (Exception ex)
             {
-                // Si el correo falla, lo registramos pero no revertimos la actualización.
-                // La operación principal (actualizar la cita) fue exitosa.
                 errorCorreo = ex.Message;
             }
         }
-
-        // 3. Devuelve una respuesta exitosa, informando el estado del correo
         return Ok(new { mensaje = "Cita actualizada con éxito.", emailEnviado, errorCorreo });
     }
 
-    // DELETE /api/cita/{id}
+    // --- 👇 MÉTODO DELETE MODIFICADO ---
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
+        // 1. Obtener datos antes de cancelar
+        var datosCita = await _repo.ObtenerDatosParaCorreoAsync(id);
+        if (datosCita is null)
+        {
+            return NotFound(new { mensaje = "La cita que intentas cancelar no existe." });
+        }
+
+        // 2. Cancelar la cita en la base de datos
         var (ok, msg, code) = await _repo.CancelarAsync(id);
-        return ok ? NoContent() : ToHttp(code, msg);
+        if (!ok)
+        {
+            return ToHttp(code, msg);
+        }
+
+        // 3. Notificar al paciente (si la cancelación fue exitosa)
+        try
+        {
+            await _mailService.SendCancellationNotificationAsync(
+                datosCita.PacienteEmail,
+                datosCita.PacienteNombre,
+                datosCita.Fecha,
+                datosCita.HoraInicio
+            );
+        }
+        catch (Exception ex)
+        {
+            // Opcional: Registrar el error en un sistema de logs
+            Console.WriteLine($"FALLO AL ENVIAR CORREO DE CANCELACIÓN para cita {id}: {ex.Message}");
+        }
+
+        // 4. Responder al frontend
+        return NoContent();
     }
 
-    // --- Endpoints de confirmación y reagendamiento (se mantienen igual) ---
+    // --- Endpoints de confirmación y reagendamiento (sin cambios) ---
 
     [HttpPost("crear_con_confirmacion")]
     public async Task<IActionResult> CrearConConfirmacion([FromBody] CitaCreateDto dto)
@@ -153,7 +175,7 @@ public sealed class CitaController : ControllerBase
         return Ok(new { mensaje = "Cita reagendada con éxito.", emailEnviado, errorCorreo });
     }
 
-    // --- Endpoints de diagnóstico (se mantienen igual) ---
+    // --- Endpoints de diagnóstico (sin cambios) ---
     [HttpPost("test_correo")]
     public async Task<IActionResult> TestCorreo([FromQuery] string to)
     {
@@ -172,13 +194,12 @@ public sealed class CitaController : ControllerBase
     }
 
     [HttpGet("diag_mail")]
-    public IActionResult DiagMail([FromServices] Microsoft.Extensions.Options.IOptions<MailSettings> opt)
+    public IActionResult DiagMail([FromServices] IOptions<MailSettings> opt)
     {
         var s = opt.Value;
         return Ok(new { s.Mail, s.DisplayName, s.Host, s.Port, PasswordSet = !string.IsNullOrWhiteSpace(s.Password) });
     }
 
-    // Helper para mapear códigos de negocio a HTTP
     private ObjectResult ToHttp(int? codigo, string mensaje) => codigo switch
     {
         404 => NotFound(new { mensaje }),
