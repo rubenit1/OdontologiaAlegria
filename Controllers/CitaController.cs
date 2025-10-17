@@ -84,7 +84,7 @@ public sealed class CitaController : ControllerBase
         return Ok(new { mensaje = "Cita actualizada con éxito.", emailEnviado, errorCorreo });
     }
 
-    // --- 👇 MÉTODO DELETE MODIFICADO ---
+    // ---  MÉTODO DELETE MODIFICADO ---
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
@@ -173,6 +173,18 @@ public sealed class CitaController : ControllerBase
             catch (Exception ex) { errorCorreo = ex.Message; }
         }
         return Ok(new { mensaje = "Cita reagendada con éxito.", emailEnviado, errorCorreo });
+    }
+
+    [HttpGet("canceladas")]
+    public async Task<ActionResult<IEnumerable<CitaDto>>> GetCanceladas()
+    {
+        // ID del estado "Cancelada"
+        const int ESTADO_CANCELADA = 4;
+
+        // Reutilizamos tu método de listado, pasándole el filtro de estado
+        var citasCanceladas = await _repo.ListarAsync(estado_id: ESTADO_CANCELADA);
+
+        return Ok(citasCanceladas);
     }
 
     // --- Endpoints de diagnóstico (sin cambios) ---
