@@ -2,6 +2,9 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using DTOs.Cita;
 using AppOdontologia.Services;
+using System;
+using System.Threading.Tasks;
+using System.Collections.Generic;
 
 [ApiController]
 [Route("api/[controller]")]
@@ -43,43 +46,30 @@ public sealed class CitaController : ControllerBase
         return ToHttp(idOrCode, msg);
     }
 
-    // PUT /api/cita/{id}
+    // ✅ ===================================================================
+    // ✅ ENDPOINT MODIFICADO: Ahora actualiza la BD y envía correo.
+    // ✅ ===================================================================
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Put(int id, [FromBody] CitaUpdateDto dto)
     {
+        // 1. Actualiza la cita en la base de datos
         var (ok, msg, code) = await _repo.ActualizarAsync(id, dto);
-        return ok ? NoContent() : ToHttp(code, msg);
-    }
+        if (!ok)
+        {
+            return ToHttp(code, msg); // Devuelve NotFound, Conflict, etc. si falla
+        }
 
-    // DELETE /api/cita/{id}
-    [HttpDelete("{id:int}")]
-    public async Task<IActionResult> Delete(int id)
-    {
-        var (ok, msg, code) = await _repo.CancelarAsync(id);
-        return ok ? NoContent() : ToHttp(code, msg);
-    }
-
-    // ================================
-    // POST /api/Cita/crear_con_confirmacion
-    // Crea la cita y envía el correo con .ics
-    // ================================
-    [HttpPost("crear_con_confirmacion")]
-    public async Task<IActionResult> CrearConConfirmacion([FromBody] CitaCreateDto dto)
-    {
-        var (ok, mensaje, nuevaCitaId) = await _repo.CrearAsync(dto);
-        if (!ok || !nuevaCitaId.HasValue)
-            return BadRequest(new { mensaje });
-
-        var datosCita = await _repo.ObtenerDatosParaCorreoAsync(nuevaCitaId.Value);
-
-        bool emailEnviado = false;
+        // 2. Si la actualización fue exitosa, intenta enviar el correo
         string? errorCorreo = null;
+        bool emailEnviado = false;
+        var datosCita = await _repo.ObtenerDatosParaCorreoAsync(id);
 
         if (datosCita is not null)
         {
             try
             {
-                await _mailService.SendAppointmentConfirmationAsync(
+                // Llama al NUEVO método para notificar la actualización
+                await _mailService.SendUpdateNotificationAsync(
                     datosCita.PacienteEmail,
                     datosCita.PacienteNombre,
                     datosCita.Fecha,
@@ -92,18 +82,78 @@ public sealed class CitaController : ControllerBase
             }
             catch (Exception ex)
             {
-                // No revertimos la cita; devolvemos el error para diagnósticos.
+                // Si el correo falla, lo registramos pero no revertimos la actualización.
+                // La operación principal (actualizar la cita) fue exitosa.
                 errorCorreo = ex.Message;
             }
         }
 
+        // 3. Devuelve una respuesta exitosa, informando el estado del correo
+        return Ok(new { mensaje = "Cita actualizada con éxito.", emailEnviado, errorCorreo });
+    }
+
+    // DELETE /api/cita/{id}
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var (ok, msg, code) = await _repo.CancelarAsync(id);
+        return ok ? NoContent() : ToHttp(code, msg);
+    }
+
+    // --- Endpoints de confirmación y reagendamiento (se mantienen igual) ---
+
+    [HttpPost("crear_con_confirmacion")]
+    public async Task<IActionResult> CrearConConfirmacion([FromBody] CitaCreateDto dto)
+    {
+        var (ok, mensaje, nuevaCitaId) = await _repo.CrearAsync(dto);
+        if (!ok || !nuevaCitaId.HasValue)
+            return BadRequest(new { mensaje });
+
+        var datosCita = await _repo.ObtenerDatosParaCorreoAsync(nuevaCitaId.Value);
+        bool emailEnviado = false;
+        string? errorCorreo = null;
+
+        if (datosCita is not null)
+        {
+            try
+            {
+                await _mailService.SendAppointmentConfirmationAsync(
+                    datosCita.PacienteEmail, datosCita.PacienteNombre, datosCita.Fecha,
+                    datosCita.HoraInicio, datosCita.HoraFin, datosCita.OdontologoNombre, datosCita.SedeNombre
+                );
+                emailEnviado = true;
+            }
+            catch (Exception ex) { errorCorreo = ex.Message; }
+        }
         return StatusCode(201, new { id = nuevaCitaId.Value, emailEnviado, errorCorreo });
     }
 
-    // ================================
-    // POST /api/Cita/test_correo?to=...
-    // Prueba directa de SMTP + .ics (sin BD)
-    // ================================
+    [HttpPost("{id:int}/reagendar_con_notificacion")]
+    public async Task<IActionResult> ReagendarConNotificacion(int id, [FromBody] CitaUpdateDto dto)
+    {
+        var (ok, msg, code) = await _repo.ActualizarAsync(id, dto);
+        if (!ok) return ToHttp(code, msg);
+
+        var datosCita = await _repo.ObtenerDatosParaCorreoAsync(id);
+        bool emailEnviado = false;
+        string? errorCorreo = null;
+
+        if (datosCita is not null)
+        {
+            try
+            {
+                await _mailService.SendRescheduleNotificationAsync(
+                    datosCita.PacienteEmail, datosCita.PacienteNombre, datosCita.Fecha,
+                    datosCita.HoraInicio, datosCita.HoraFin, datosCita.OdontologoNombre, datosCita.SedeNombre
+                );
+                emailEnviado = true;
+            }
+            catch (Exception ex) { errorCorreo = ex.Message; }
+        }
+        return Ok(new { mensaje = "Cita reagendada con éxito.", emailEnviado, errorCorreo });
+    }
+
+    // --- Endpoints de diagnóstico (se mantienen igual) ---
     [HttpPost("test_correo")]
     public async Task<IActionResult> TestCorreo([FromQuery] string to)
     {
@@ -112,11 +162,7 @@ public sealed class CitaController : ControllerBase
             var fecha = DateTime.UtcNow.Date;
             var inicio = new TimeSpan(15, 0, 0);
             var fin = new TimeSpan(15, 30, 0);
-
-            await _mailService.SendAppointmentConfirmationAsync(
-                to, "Prueba SMTP", fecha, inicio, fin, "Dra. Prueba", "Sede Prueba"
-            );
-
+            await _mailService.SendAppointmentConfirmationAsync(to, "Prueba SMTP", fecha, inicio, fin, "Dra. Prueba", "Sede Prueba");
             return Ok(new { enviado = true, a = to });
         }
         catch (Exception ex)
@@ -125,22 +171,11 @@ public sealed class CitaController : ControllerBase
         }
     }
 
-    // ================================
-    // GET /api/Cita/diag_mail
-    // Verifica que MailSettings llegue desde Azure
-    // ================================
     [HttpGet("diag_mail")]
     public IActionResult DiagMail([FromServices] Microsoft.Extensions.Options.IOptions<MailSettings> opt)
     {
         var s = opt.Value;
-        return Ok(new
-        {
-            s.Mail,
-            s.DisplayName,
-            s.Host,
-            s.Port,
-            PasswordSet = !string.IsNullOrWhiteSpace(s.Password)
-        });
+        return Ok(new { s.Mail, s.DisplayName, s.Host, s.Port, PasswordSet = !string.IsNullOrWhiteSpace(s.Password) });
     }
 
     // Helper para mapear códigos de negocio a HTTP
