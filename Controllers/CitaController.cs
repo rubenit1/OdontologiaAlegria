@@ -212,6 +212,15 @@ public sealed class CitaController : ControllerBase
         return Ok(new { s.Mail, s.DisplayName, s.Host, s.Port, PasswordSet = !string.IsNullOrWhiteSpace(s.Password) });
     }
 
+    [HttpPut("{id:int}/seguimiento")]
+    public async Task<IActionResult> PutSeguimiento(int id, [FromBody] CitaSeguimientoUpdateDto dto)
+    {
+        // NOTA: Deberás crear este método en tu CitaRepo.cs
+        var (ok, msg, code) = await _repo.ActualizarSeguimientoAsync(id, dto.Estado_Seguimiento, dto.Notas_Seguimiento);
+
+        return ok ? Ok(new { mensaje = msg }) : ToHttp(code, msg);
+    }
+
     private ObjectResult ToHttp(int? codigo, string mensaje) => codigo switch
     {
         404 => NotFound(new { mensaje }),

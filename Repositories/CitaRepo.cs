@@ -139,7 +139,26 @@ public sealed class CitaRepo
             commandType: CommandType.StoredProcedure
         );
     }
+    
+    //ActualizarSeguimiento
+    public async Task<(bool ok, string mensaje, int? codigo)> ActualizarSeguimientoAsync(int id, string estadoSeguimiento, string notasSeguimiento)
+    {
+        using var conn = new SqlConnection(_cs);
 
+        var pm = await conn.QueryFirstOrDefaultAsync<ProcMsg>(
+            SP,
+            new
+            {
+                opcion = 'F',
+                id,
+                estado_seguimiento = estadoSeguimiento,
+                notas_seguimiento = notasSeguimiento
+            },
+            commandType: CommandType.StoredProcedure
+        );
+
+        return Map(pm);
+    }
     // D: Cancelar (soft delete)
     public async Task<(bool ok, string mensaje, int? codigo)> CancelarAsync(int id)
     {
