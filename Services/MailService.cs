@@ -30,35 +30,35 @@ public class MailService
         var subject = "Confirmación de Cita - Clínica Dental Alegría";
         var htmlBody = BuildEmailBody(patientName, appointmentDate, startTime, doctorName, location);
 
-        // 1) Construir el mensaje
+        // ========== Construcción del mensaje ==========
         var message = new MimeMessage();
-        message.From.Add(new MailboxAddress(_mailSettings.DisplayName, _mailSettings.Mail)); // From == usuario SMTP
+        message.From.Add(new MailboxAddress(_mailSettings.DisplayName, _mailSettings.Mail));
         message.To.Add(MailboxAddress.Parse(toEmail));
         message.Subject = subject;
 
-        // 2) Partes: HTML + CALENDAR (MIME correcto)
+        // ===== Cuerpo HTML =====
         var htmlPart = new TextPart("html") { Text = htmlBody };
 
-        // ICS como texto plano (UTF-8) para evitar FormatException
+        // ===== Contenido .ICS =====
         var icsText = GenerateIcsText(appointmentDate, startTime, endTime, doctorName, location, subject, toEmail);
 
+        // Crear el adjunto del calendario en texto plano
         var calendarPart = new TextPart("calendar")
         {
             Text = icsText
         };
-        // MIME indispensable para que clientes lo traten como invitación
+
+        // MIME correcto (sin 'name', evita FormatException)
         calendarPart.ContentType.Charset = "utf-8";
         calendarPart.ContentType.Parameters.Add("method", "REQUEST");
-        // ⚠️ No usar ContentType.Parameters["name"] para evitar FormatException
-        calendarPart.ContentDisposition = new ContentDisposition("attachment")
-        {
-            FileName = "invitacion.ics"
-        };
+        calendarPart.ContentDisposition = new ContentDisposition("attachment");
+        calendarPart.ContentDisposition.FileName = "invitacion.ics";
 
+        // Mezclar ambas partes (correo HTML + .ics)
         var body = new Multipart("mixed") { htmlPart, calendarPart };
         message.Body = body;
 
-        // 3) Enviar por Gmail: 587 + STARTTLS + App Password
+        // ========== Envío SMTP ==========
         using var smtp = new SmtpClient();
         await smtp.ConnectAsync(_mailSettings.Host, _mailSettings.Port, SecureSocketOptions.StartTls);
         await smtp.AuthenticateAsync(_mailSettings.Mail, _mailSettings.Password);
@@ -66,7 +66,7 @@ public class MailService
         await smtp.DisconnectAsync(true);
     }
 
-    // ICS con METHOD:REQUEST + ORGANIZER + ATTENDEE (UTC "Z")
+    // ========== Generar el contenido del archivo ICS ==========
     private string GenerateIcsText(
         DateTime appointmentDate, TimeSpan startTime, TimeSpan endTime,
         string doctorName, string location, string subject, string toEmail)
@@ -81,6 +81,7 @@ public class MailService
 
         var uid = $"{Guid.NewGuid()}@clinicasalegria";
         var sb = new StringBuilder();
+
         sb.AppendLine("BEGIN:VCALENDAR");
         sb.AppendLine("PRODID:-//Clinicas Alegria//Odonto//ES");
         sb.AppendLine("VERSION:2.0");
@@ -99,10 +100,14 @@ public class MailService
         sb.AppendLine("SEQUENCE:0");
         sb.AppendLine("END:VEVENT");
         sb.AppendLine("END:VCALENDAR");
+
         return sb.ToString();
     }
 
-    private string BuildEmailBody(string patientName, DateTime appointmentDate, TimeSpan startTime, string doctorName, string location)
+    // ========== Construir cuerpo HTML del correo ==========
+    private string BuildEmailBody(
+        string patientName, DateTime appointmentDate, TimeSpan startTime,
+        string doctorName, string location)
     {
         return $@"
             <h3>Hola {patientName},</h3>
