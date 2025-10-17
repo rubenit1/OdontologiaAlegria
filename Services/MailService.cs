@@ -2,7 +2,8 @@
 using MailKit.Security;
 using Microsoft.Extensions.Options;
 using MimeKit;
-using System.IO;
+using System;
+using System.Threading.Tasks;
 using Ical.Net;
 using Ical.Net.CalendarComponents;
 using Ical.Net.DataTypes;
@@ -36,11 +37,14 @@ public class MailService
         string location)
     {
         var subject = "Confirmación de Cita - Clínica Dental Alegría";
+
+        // ✅ CORRECCIÓN: Se usa un formato de hora explícito y seguro.
+        var hora = $"{startTime.Hours:D2}:{startTime.Minutes:D2}";
         var htmlBody = $@"
             <h3>Hola {patientName},</h3>
             <p>Te confirmamos tu cita en la <strong>Clínica Dental Alegría</strong>.</p>
             <p><strong>Fecha:</strong> {appointmentDate:dd/MM/yyyy}</p>
-            <p><strong>Hora:</strong> {startTime:hh\\:mm} hrs (hora local de Guatemala)</p>
+            <p><strong>Hora:</strong> {hora} hrs (hora local de Guatemala)</p>
             <p><strong>Odontólogo(a):</strong> {doctorName}</p>
             <p><strong>Sede:</strong> {location}</p>
             <p>Adjuntamos una invitación (.ics) para añadirla a tu calendario.</p>
@@ -59,11 +63,14 @@ public class MailService
         string location)
     {
         var subject = "Aviso de Reagendamiento de Cita - Clínica Dental Alegría";
+
+        // ✅ CORRECCIÓN: Se usa un formato de hora explícito y seguro.
+        var hora = $"{newStartTime.Hours:D2}:{newStartTime.Minutes:D2}";
         var htmlBody = $@"
             <h3>Hola {patientName},</h3>
             <p>Te informamos que tu cita en la <strong>Clínica Dental Alegría</strong> ha sido <strong>REAGENDADA</strong>.</p>
             <p><strong>Nueva Fecha:</strong> {newAppointmentDate:dd/MM/yyyy}</p>
-            <p><strong>Nueva Hora:</strong> {newStartTime:hh\\:mm} hrs (hora local de Guatemala)</p>
+            <p><strong>Nueva Hora:</strong> {hora} hrs (hora local de Guatemala)</p>
             <p><strong>Odontólogo(a):</strong> {doctorName}</p>
             <p><strong>Sede:</strong> {location}</p>
             <p>Adjuntamos la invitación actualizada (.ics) para tu calendario.</p>";
@@ -71,9 +78,6 @@ public class MailService
         await SendEmailWithCalendarEventAsync(toEmail, patientName, subject, htmlBody, newAppointmentDate, newStartTime, newEndTime, doctorName, location);
     }
 
-    // ✅ ===================================================================
-    // ✅ MÉTODO NUEVO: Para notificar actualizaciones generales de una cita
-    // ✅ ===================================================================
     public async Task SendUpdateNotificationAsync(
         string toEmail,
         string patientName,
@@ -84,12 +88,15 @@ public class MailService
         string location)
     {
         var subject = "Aviso de Actualización de Cita - Clínica Dental Alegría";
+
+        // ✅ CORRECCIÓN: Se usa un formato de hora explícito y seguro.
+        var hora = $"{startTime.Hours:D2}:{startTime.Minutes:D2}";
         var htmlBody = $@"
             <h3>Hola {patientName},</h3>
             <p>Te informamos que los detalles de tu cita en la <strong>Clínica Dental Alegría</strong> han sido <strong>ACTUALIZADOS</strong>.</p>
             <p>Los datos más recientes son:</p>
             <p><strong>Fecha:</strong> {appointmentDate:dd/MM/yyyy}</p>
-            <p><strong>Hora:</strong> {startTime:hh\\:mm} hrs (hora local de Guatemala)</p>
+            <p><strong>Hora:</strong> {hora} hrs (hora local de Guatemala)</p>
             <p><strong>Odontólogo(a):</strong> {doctorName}</p>
             <p><strong>Sede:</strong> {location}</p>
             <p>Hemos actualizado la invitación en tu calendario.</p>";
@@ -97,8 +104,6 @@ public class MailService
         await SendEmailWithCalendarEventAsync(toEmail, patientName, subject, htmlBody, appointmentDate, startTime, endTime, doctorName, location);
     }
 
-
-    // Método privado para no repetir la lógica de creación de iCalendar y envío SMTP
     private async Task SendEmailWithCalendarEventAsync(
         string toEmail, string patientName, string subject, string htmlBody,
         DateTime appointmentDate, TimeSpan startTime, TimeSpan endTime, string doctorName, string location)
@@ -135,9 +140,20 @@ public class MailService
 
         var htmlPart = new TextPart("html") { Text = htmlBody };
         var calendarPart = new TextPart("calendar") { Text = icsString };
-        calendarPart.ContentType.Parameters.Add("method", "REQUEST");
-        calendarPart.ContentType.Parameters.Add("charset", "utf-8");
-        calendarPart.Headers.Add("Content-Class", "urn:content-classes:calendarmessage");
+
+        // ✅ CORRECCIÓN: Se asegura de no duplicar los parámetros del ContentType.
+        if (!calendarPart.ContentType.Parameters.Contains("method"))
+            calendarPart.ContentType.Parameters.Add("method", "REQUEST");
+        else
+            calendarPart.ContentType.Parameters["method"] = "REQUEST";
+
+        if (!calendarPart.ContentType.Parameters.Contains("charset"))
+            calendarPart.ContentType.Parameters.Add("charset", "utf-8");
+        else
+            calendarPart.ContentType.Parameters["charset"] = "utf-8";
+
+        if (!calendarPart.Headers.Contains("Content-Class"))
+            calendarPart.Headers.Add("Content-Class", "urn:content-classes:calendarmessage");
 
         var multipart = new Multipart("alternative") { htmlPart, calendarPart };
         message.Body = multipart;
@@ -149,3 +165,4 @@ public class MailService
         await smtp.DisconnectAsync(true);
     }
 }
+
