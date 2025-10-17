@@ -69,7 +69,8 @@ public sealed class CitaRepo
         int? id = null,
         int? paciente_id = null,
         int? odontologo_id = null,
-        int? sede_id = null)
+        int? sede_id = null,
+        int? estado_id = null)
     {
         using var conn = new SqlConnection(_cs);
 
@@ -81,7 +82,8 @@ public sealed class CitaRepo
                 id,
                 paciente_id,
                 odontologo_id,
-                sede_id
+                sede_id,
+                estado_id
             },
             commandType: CommandType.StoredProcedure
         );
