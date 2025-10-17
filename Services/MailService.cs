@@ -2,7 +2,11 @@
 using MailKit.Security;
 using Microsoft.Extensions.Options;
 using MimeKit;
-using System.Text;
+using System.IO;
+using Ical.Net;
+using Ical.Net.CalendarComponents;
+using Ical.Net.DataTypes;
+using Ical.Net.Serialization;
 
 public class MailSettings
 {
@@ -22,9 +26,6 @@ public class MailService
         _mailSettings = mailSettings.Value;
     }
 
-    // ====================================================
-    // ENVÍO SIMPLE SIN ARCHIVO ICS (prueba de Gmail SMTP)
-    // ====================================================
     public async Task SendAppointmentConfirmationAsync(
         string toEmail,
         string patientName,
@@ -35,49 +36,112 @@ public class MailService
         string location)
     {
         var subject = "Confirmación de Cita - Clínica Dental Alegría";
-        var htmlBody = BuildEmailBody(patientName, appointmentDate, startTime, doctorName, location);
 
-        // ===== Construcción del correo =====
+        // ===========================
+        // 1️⃣ Cuerpo HTML
+        // ===========================
+        var hora = $"{startTime.Hours:D2}:{startTime.Minutes:D2}";
+        var htmlBody = $@"
+            <h3>Hola {patientName},</h3>
+            <p>Te confirmamos tu cita en la <strong>Clínica Dental Alegría</strong>.</p>
+            <p><strong>Fecha:</strong> {appointmentDate:dd/MM/yyyy}</p>
+            <p><strong>Hora:</strong> {hora} hrs (hora local de Guatemala)</p>
+            <p><strong>Odontólogo(a):</strong> {doctorName}</p>
+            <p><strong>Sede:</strong> {location}</p>
+            <p>Adjuntamos una invitación (.ics) para añadirla a tu calendario.</p>
+            <p>¡Te esperamos!</p>";
+
+        // ===========================
+        // 2️⃣ Crear evento iCalendar
+        // ===========================
+        var calendar = new Calendar();
+        calendar.Method = "REQUEST";
+        calendar.ProductId = "-//Clinica Dental Alegría//Citas//ES";
+
+        // Crear zona horaria "America/Guatemala" (UTC-6)
+        var tz = new VTimeZone("America/Guatemala");
+        calendar.AddTimeZone(tz);
+
+        // Definir inicio y fin con zona local
+        var startLocal = new CalDateTime(
+            appointmentDate.Year,
+            appointmentDate.Month,
+            appointmentDate.Day,
+            startTime.Hours,
+            startTime.Minutes,
+            0,
+            "America/Guatemala"
+        );
+
+        var endLocal = new CalDateTime(
+            appointmentDate.Year,
+            appointmentDate.Month,
+            appointmentDate.Day,
+            endTime.Hours,
+            endTime.Minutes,
+            0,
+            "America/Guatemala"
+        );
+
+        var evt = new CalendarEvent
+        {
+            Summary = subject,
+            Description = $"Cita con {doctorName} en {location}.",
+            Location = location,
+            Start = startLocal,
+            End = endLocal,
+            Uid = Guid.NewGuid().ToString(),
+            Status = "CONFIRMED",
+            Organizer = new Organizer($"MAILTO:{_mailSettings.Mail}")
+            {
+                CommonName = _mailSettings.DisplayName
+            }
+        };
+
+        evt.Attendees.Add(new Attendee($"MAILTO:{toEmail}")
+        {
+            CommonName = patientName,
+            Rsvp = true
+        });
+
+       
+
+        // Serializar el calendario
+        var serializer = new CalendarSerializer();
+        var icsString = serializer.SerializeToString(calendar);
+        var icsBytes = System.Text.Encoding.UTF8.GetBytes(icsString);
+
+        // ===========================
+        // 3️⃣ Crear mensaje MIME
+        // ===========================
         var message = new MimeMessage();
         message.From.Add(new MailboxAddress(_mailSettings.DisplayName, _mailSettings.Mail));
         message.To.Add(MailboxAddress.Parse(toEmail));
         message.Subject = subject;
 
-        // Cuerpo solo en HTML
         var htmlPart = new TextPart("html") { Text = htmlBody };
-        message.Body = htmlPart;
+        var calendarPart = new MimePart("text", "calendar")
+        {
+            Content = new MimeContent(new MemoryStream(icsBytes)),
+            ContentTransferEncoding = ContentEncoding.Base64,
+            ContentDisposition = new ContentDisposition("attachment")
+            {
+                FileName = "invitacion.ics"
+            }
+        };
+        calendarPart.ContentType.Charset = "utf-8";
+        calendarPart.ContentType.Parameters.Add("method", "REQUEST");
 
-        // ===== Envío vía Gmail (App Password) =====
+        var multipart = new Multipart("mixed") { htmlPart, calendarPart };
+        message.Body = multipart;
+
+        // ===========================
+        // 4️⃣ Enviar por SMTP (Gmail)
+        // ===========================
         using var smtp = new SmtpClient();
-
         await smtp.ConnectAsync(_mailSettings.Host, _mailSettings.Port, SecureSocketOptions.StartTls);
         await smtp.AuthenticateAsync(_mailSettings.Mail, _mailSettings.Password);
         await smtp.SendAsync(message);
         await smtp.DisconnectAsync(true);
-    }
-
-    // ====================================================
-    // CUERPO HTML DEL MENSAJE
-    // ====================================================
-    private string BuildEmailBody(
-        string patientName,
-        DateTime appointmentDate,
-        TimeSpan startTime,
-        string doctorName,
-        string location)
-    {
-        var hora = $"{startTime.Hours:D2}:{startTime.Minutes:D2}";
-
-        return $@"
-            <h3>Hola {patientName},</h3>
-            <p>Te confirmamos tu cita en la <strong>Clínica Dental Alegría</strong>.</p>
-            <p><strong>Fecha:</strong> {appointmentDate:dd/MM/yyyy}</p>
-            <p><strong>Hora:</strong> {hora} hrs</p>
-            <p><strong>Odontólogo(a):</strong> {doctorName}</p>
-            <p><strong>Sede:</strong> {location}</p>
-            <br />
-            <p>¡Gracias por confiar en nosotros! Te esperamos.</p>
-            <hr />
-            <small>Este es un mensaje automático, por favor no responder.</small>";
     }
 }
