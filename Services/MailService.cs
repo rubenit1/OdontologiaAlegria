@@ -46,10 +46,10 @@ public class MailService
         {
             Text = icsText
         };
-        // MIME indispensable para que clientes lo traten como invitación:
+        // MIME indispensable para que clientes lo traten como invitación
         calendarPart.ContentType.Charset = "utf-8";
         calendarPart.ContentType.Parameters.Add("method", "REQUEST");
-        calendarPart.ContentType.Parameters.Add("name", "invitacion.ics");
+        // ⚠️ No usar ContentType.Parameters["name"] para evitar FormatException
         calendarPart.ContentDisposition = new ContentDisposition("attachment")
         {
             FileName = "invitacion.ics"
