@@ -12,6 +12,9 @@ public sealed class PacienteCreateDto
     public string Email { get; set; }
     public int Telefono { get; set; }
     public bool Estado { get; set; }
+    public string? Instagram { get; set; }
+    public string? Tiktok { get; set; }
+    public string? Facebook { get; set; }
 
     // llaves foraneas
     public int GeneroId { get; set; }

@@ -57,7 +57,10 @@ public sealed class PacienteRepo
             origen_id = dto.OrigenId,
             referido_por_paciente_id = dto.ReferidoPorPacienteId,
             sede_id = dto.SedeId,
-            estado = dto.Estado
+            estado = dto.Estado,
+            instagram = dto.Instagram,
+            tiktok = dto.Tiktok,
+            facebook = dto.Facebook
         };
 
         // 3. LLAMADA FLEXIBLE: Usamos CrearFlexible para manejar el resultado de 3 columnas
@@ -123,7 +126,10 @@ public sealed class PacienteRepo
             origen_id = dto.OrigenId,
             referido_por_paciente_id = dto.ReferidoPorPacienteId,
             sede_id = dto.SedeId,
-            estado = dto.Estado
+            estado = dto.Estado,
+            instagram = dto.Instagram,
+            tiktok = dto.Tiktok,
+            facebook = dto.Facebook
         };
 
         var pm = await conn.QueryFirstOrDefaultAsync<ProcMsg>(

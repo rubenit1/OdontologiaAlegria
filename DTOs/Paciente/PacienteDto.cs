@@ -12,6 +12,9 @@ public sealed class PacienteDto
     public DateTime? FechaNacimiento { get; set; }
     public DateTime FechaRegistro { get; set; }
     public bool Estado { get; set; }
+    public string? Instagram { get; set; }
+    public string? Tiktok { get; set; }
+    public string? Facebook { get; set; }
 
     // CAMPOS DE LLAVES FORÁNEAS (FKs) Y SUS NOMBRES DESCRIPTIVOS
     public int? GeneroId { get; set; }
