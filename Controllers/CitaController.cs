@@ -1,14 +1,20 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using DTOs.Cita;
-
+using AppOdontologia.Services;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
 public sealed class CitaController : ControllerBase
 {
     private readonly CitaRepo _repo;
-    public CitaController(CitaRepo repo) => _repo = repo;
+    private readonly MailService _mailService;
+
+    public CitaController(CitaRepo repo, MailService mailService)
+    {
+        _repo = repo;
+        _mailService = mailService;
+    }
 
     // GET /api/cita
     [HttpGet]
@@ -37,7 +43,7 @@ public sealed class CitaController : ControllerBase
             return CreatedAtAction(nameof(Get), new { id = idOrCode.Value }, new { mensaje = msg, id = idOrCode.Value });
         }
 
-        // falla se usa el heper
+        // Falla: se usa el helper
         return ToHttp(idOrCode, msg);
     }
 
@@ -46,9 +52,7 @@ public sealed class CitaController : ControllerBase
     public async Task<IActionResult> Put(int id, [FromBody] CitaUpdateDto dto)
     {
         var (ok, msg, code) = await _repo.ActualizarAsync(id, dto);
-
-        return ok ? NoContent()
-                  : ToHttp(code, msg);
+        return ok ? NoContent() : ToHttp(code, msg);
     }
 
     // DELETE /api/cita/{id} (Cancelar/Soft Delete)
@@ -56,78 +60,54 @@ public sealed class CitaController : ControllerBase
     public async Task<IActionResult> Delete(int id)
     {
         var (ok, msg, code) = await _repo.CancelarAsync(id);
-
-        return ok ? NoContent()
-                  : ToHttp(code, msg);
+        return ok ? NoContent() : ToHttp(code, msg);
     }
 
-
-    // POST /api/cita/crear_con_confirmacion
-    public class CitasController : ControllerBase
+    // ================================
+    // NUEVO: POST /api/Cita/crear_con_confirmacion
+    // Crea la cita y envía el correo con .ics
+    // ================================
+    [HttpPost("crear_con_confirmacion")]
+    public async Task<IActionResult> CrearConConfirmacion([FromBody] CitaCreateDto dto)
     {
-        private readonly CitaRepo _citaRepo;
-        private readonly MailService _mailService;
+        // 1) Crear la cita
+        var (ok, mensaje, nuevaCitaId) = await _repo.CrearAsync(dto);
+        if (!ok || !nuevaCitaId.HasValue)
+            return BadRequest(new { mensaje });
 
-        public CitasController(CitaRepo citaRepo, MailService mailService)
+        // 2) Obtener datos para el correo (DTO: CitaEmailDetailsDto)
+        var datosCita = await _repo.ObtenerDatosParaCorreoAsync(nuevaCitaId.Value);
+
+        // 3) Enviar correo (no se revierte la creación si falla SMTP)
+        if (datosCita is not null)
         {
-            _citaRepo = citaRepo;
-            _mailService = mailService;
+            try
+            {
+                await _mailService.SendAppointmentConfirmationAsync(
+                    datosCita.PacienteEmail,
+                    datosCita.PacienteNombre,
+                    datosCita.Fecha,
+                    datosCita.HoraInicio,
+                    datosCita.HoraFin,
+                    datosCita.OdontologoNombre,
+                    datosCita.SedeNombre
+                );
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error al enviar correo de confirmación: {ex.Message}");
+            }
         }
 
-        [HttpPost]
-        public async Task<IActionResult> CrearCita(CitaCreateDto dto)
-        {
-            // 1. Guarda la cita en la base de datos
-            var (ok, mensaje, nuevaCitaId) = await _citaRepo.CrearAsync(dto);
-
-            if (!ok || !nuevaCitaId.HasValue)
-            {
-                return BadRequest(new { Mensaje = mensaje });
-            }
-
-            // 2. Obtiene los datos completos de la cita recién creada
-            var datosCita = await _citaRepo.ObtenerDatosParaCorreoAsync(nuevaCitaId.Value);
-
-            if (datosCita != null)
-            {
-                try
-                {
-                    // 3. Intenta enviar el correo
-                    await _mailService.SendAppointmentConfirmationAsync(
-                        datosCita.PacienteEmail,
-                        datosCita.PacienteNombre,
-                        datosCita.Fecha,
-                        datosCita.HoraInicio,
-                        datosCita.HoraFin,
-                        datosCita.OdontologoNombre,
-                        datosCita.SedeNombre
-                    );
-                }
-                catch (Exception ex)
-                {
-                    // Si el correo falla, no canceles la operación.
-                    // Solo registra el error para que puedas revisarlo después.
-                    Console.WriteLine($"Error al enviar correo de confirmación: {ex.Message}");
-                }
-            }
-
-            // La cita se creó con éxito, independientemente de si el correo se envió o no.
-            return StatusCode(201, new { id = nuevaCitaId.Value });
-        }
+        return StatusCode(201, new { id = nuevaCitaId.Value });
     }
+
     // Helper para mapear el código de error/negocio del SP al resultado HTTP
     private ObjectResult ToHttp(int? codigo, string mensaje) => codigo switch
     {
-        // 404 Not Found: El recurso no existe (ej. ID de cita incorrecto)
         404 => NotFound(new { mensaje }),
-
-        // 409 Conflict: Error de negocio (ej. Traslape de horario, odontólogo ocupado)
         409 => Conflict(new { mensaje }),
-
-        // 500 Internal Server Error: Error inesperado de SQL/servidor
         500 => StatusCode(500, new { mensaje }),
-
-        // Por defecto: 400 Bad Request (Para cualquier otro error de validación/lógica)
         _ => BadRequest(new { mensaje })
     };
 }
