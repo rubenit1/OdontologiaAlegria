@@ -38,7 +38,7 @@ public class MailService
         var subject = "Confirmación de Cita - Clínica Dental Alegría";
 
         // ===========================
-        // 1️⃣ Cuerpo HTML
+        // 1) Cuerpo HTML del mensaje
         // ===========================
         var hora = $"{startTime.Hours:D2}:{startTime.Minutes:D2}";
         var htmlBody = $@"
@@ -52,17 +52,17 @@ public class MailService
             <p>¡Te esperamos!</p>";
 
         // ===========================
-        // 2️⃣ Crear evento iCalendar
+        // 2) Crear evento iCalendar
         // ===========================
-        var calendar = new Calendar();
-        calendar.Method = "REQUEST";
-        calendar.ProductId = "-//Clinica Dental Alegría//Citas//ES";
+        var calendar = new Calendar
+        {
+            Method = "REQUEST",
+            ProductId = "-//Clinica Dental Alegría//Citas//ES"
+        };
 
-        // Crear zona horaria "America/Guatemala" (UTC-6)
         var tz = new VTimeZone("America/Guatemala");
         calendar.AddTimeZone(tz);
 
-        // Definir inicio y fin con zona local
         var startLocal = new CalDateTime(
             appointmentDate.Year,
             appointmentDate.Month,
@@ -104,15 +104,21 @@ public class MailService
             Rsvp = true
         });
 
-       
+        // Recordatorio 30 minutos antes (usa Trigger con Duration)
+        evt.Alarms.Add(new Alarm
+        {
+            Action = AlarmAction.Display,
+            Trigger = new Trigger(new Duration(-0, 0, -30, 0)), // 30 minutos antes
+            Description = "Recordatorio de cita odontológica"
+        });
 
-        // Serializar el calendario
+        calendar.Events.Add(evt);
+
         var serializer = new CalendarSerializer();
         var icsString = serializer.SerializeToString(calendar);
-        var icsBytes = System.Text.Encoding.UTF8.GetBytes(icsString);
 
         // ===========================
-        // 3️⃣ Crear mensaje MIME
+        // 3) Crear mensaje MIME
         // ===========================
         var message = new MimeMessage();
         message.From.Add(new MailboxAddress(_mailSettings.DisplayName, _mailSettings.Mail));
@@ -120,23 +126,21 @@ public class MailService
         message.Subject = subject;
 
         var htmlPart = new TextPart("html") { Text = htmlBody };
-        var calendarPart = new MimePart("text", "calendar")
-        {
-            Content = new MimeContent(new MemoryStream(icsBytes)),
-            ContentTransferEncoding = ContentEncoding.Base64,
-            ContentDisposition = new ContentDisposition("attachment")
-            {
-                FileName = "invitacion.ics"
-            }
-        };
-        calendarPart.ContentType.Charset = "utf-8";
-        calendarPart.ContentType.Parameters.Add("method", "REQUEST");
 
-        var multipart = new Multipart("mixed") { htmlPart, calendarPart };
+        var calendarPart = new TextPart("calendar")
+        {
+            Text = icsString
+        };
+        // No reasignamos el ContentType, solo modificamos parámetros
+        calendarPart.ContentType.Parameters.Add("method", "REQUEST");
+        calendarPart.ContentType.Parameters.Add("charset", "utf-8");
+        calendarPart.Headers.Add("Content-Class", "urn:content-classes:calendarmessage");
+
+        var multipart = new Multipart("alternative") { htmlPart, calendarPart };
         message.Body = multipart;
 
         // ===========================
-        // 4️⃣ Enviar por SMTP (Gmail)
+        // 4) Enviar correo por SMTP (Gmail)
         // ===========================
         using var smtp = new SmtpClient();
         await smtp.ConnectAsync(_mailSettings.Host, _mailSettings.Port, SecureSocketOptions.StartTls);
