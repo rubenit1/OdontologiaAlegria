@@ -102,6 +102,35 @@ public sealed class CitaController : ControllerBase
         return StatusCode(201, new { id = nuevaCitaId.Value });
     }
 
+    [HttpPost("test_correo")]
+    public async Task<IActionResult> TestCorreo([FromQuery] string to)
+    {
+        try
+        {
+            // Datos dummy para el .ics
+            var fecha = DateTime.UtcNow.Date;
+            var inicio = new TimeSpan(15, 0, 0);
+            var fin = new TimeSpan(15, 30, 0);
+
+            await _mailService.SendAppointmentConfirmationAsync(
+                to,
+                "Prueba SMTP",
+                fecha,
+                inicio,
+                fin,
+                "Dra. Prueba",
+                "Sede Prueba"
+            );
+
+            return Ok(new { enviado = true, a = to });
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, new { enviado = false, error = ex.Message });
+        }
+    }
+
+
     // Helper para mapear el código de error/negocio del SP al resultado HTTP
     private ObjectResult ToHttp(int? codigo, string mensaje) => codigo switch
     {
