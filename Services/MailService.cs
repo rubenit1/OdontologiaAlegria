@@ -3,8 +3,8 @@ using MailKit.Security;
 using Microsoft.Extensions.Options;
 using MimeKit;
 using System.Text;
+using System.IO;
 
-// Clase para leer la configuración de appsettings.json o Azure
 public class MailSettings
 {
     public string Mail { get; set; }
@@ -23,49 +23,80 @@ public class MailService
         _mailSettings = mailSettings.Value;
     }
 
-    public async Task SendAppointmentConfirmationAsync(string toEmail, string patientName, DateTime appointmentDate, TimeSpan startTime, TimeSpan endTime, string doctorName, string location)
+    public async Task SendAppointmentConfirmationAsync(
+        string toEmail, string patientName,
+        DateTime appointmentDate, TimeSpan startTime, TimeSpan endTime,
+        string doctorName, string location)
     {
-        var subject = $"Confirmación de Cita - Clínica Dental Alegría";
-        var body = BuildEmailBody(patientName, appointmentDate, startTime, doctorName, location);
+        var subject = "Confirmación de Cita - Clínica Dental Alegría";
+        var htmlBody = BuildEmailBody(patientName, appointmentDate, startTime, doctorName, location);
 
-        var email = new MimeMessage();
-        email.From.Add(new MailboxAddress(_mailSettings.DisplayName, _mailSettings.Mail));
-        email.To.Add(MailboxAddress.Parse(toEmail));
-        email.Subject = subject;
+        // 1) Construir el mensaje
+        var message = new MimeMessage();
+        message.From.Add(new MailboxAddress(_mailSettings.DisplayName, _mailSettings.Mail)); // From == usuario SMTP
+        message.To.Add(MailboxAddress.Parse(toEmail));
+        message.Subject = subject;
 
-        var builder = new BodyBuilder { HtmlBody = body };
+        // 2) Partes: HTML + CALENDAR (con headers correctos)
+        var htmlPart = new TextPart("html") { Text = htmlBody };
 
-        // Generar y adjuntar el archivo de calendario (.ics)
-        var icsContent = GenerateIcsContent(appointmentDate, startTime, endTime, doctorName, location, subject);
-        builder.Attachments.Add("invitacion.ics", icsContent, new ContentType("text", "calendar"));
+        var icsBytes = GenerateIcsContent(appointmentDate, startTime, endTime, doctorName, location, subject, toEmail);
 
-        email.Body = builder.ToMessageBody();
+        var calendarPart = new MimePart("text", "calendar")
+        {
+            Content = new MimeContent(new MemoryStream(icsBytes), ContentEncoding.Base64),
+            ContentTransferEncoding = ContentEncoding.Base64
+        };
+        // MIME indispensable para que clientes lo traten como invitación:
+        calendarPart.ContentType.Charset = "utf-8";
+        calendarPart.ContentType.Parameters.Add("method", "REQUEST");
+        calendarPart.ContentType.Parameters.Add("name", "invitacion.ics");
+        calendarPart.ContentDisposition = new ContentDisposition(ContentDisposition.Attachment)
+        {
+            FileName = "invitacion.ics"
+        };
 
+        var body = new Multipart("mixed") { htmlPart, calendarPart };
+        message.Body = body;
+
+        // 3) Enviar por Gmail: 587 + STARTTLS + App Password
         using var smtp = new SmtpClient();
         await smtp.ConnectAsync(_mailSettings.Host, _mailSettings.Port, SecureSocketOptions.StartTls);
         await smtp.AuthenticateAsync(_mailSettings.Mail, _mailSettings.Password);
-        await smtp.SendAsync(email);
+        await smtp.SendAsync(message);
         await smtp.DisconnectAsync(true);
     }
 
-    // Métodos privados para generar el .ics y el cuerpo del correo (sin cambios)
-    private byte[] GenerateIcsContent(DateTime appointmentDate, TimeSpan startTime, TimeSpan endTime, string doctorName, string location, string subject)
+    // -- ICS con METHOD:REQUEST + ORGANIZER + ATTENDEE (+ UTC con "Z")
+    private byte[] GenerateIcsContent(
+        DateTime appointmentDate, TimeSpan startTime, TimeSpan endTime,
+        string doctorName, string location, string subject, string toEmail)
     {
-        var sb = new StringBuilder();
-        var startDate = appointmentDate.Date.Add(startTime);
-        var endDate = appointmentDate.Date.Add(endTime);
+        // Construye instantes en UTC
+        var startUtc = new DateTime(appointmentDate.Year, appointmentDate.Month, appointmentDate.Day,
+                                    startTime.Hours, startTime.Minutes, 0, DateTimeKind.Utc);
+        var endUtc = new DateTime(appointmentDate.Year, appointmentDate.Month, appointmentDate.Day,
+                                    endTime.Hours, endTime.Minutes, 0, DateTimeKind.Utc);
 
+        var uid = $"{Guid.NewGuid()}@clinicasalegria";
+        var sb = new StringBuilder();
         sb.AppendLine("BEGIN:VCALENDAR");
+        sb.AppendLine("PRODID:-//Clinicas Alegria//Odonto//ES");
         sb.AppendLine("VERSION:2.0");
-        sb.AppendLine("PRODID:-//ClinicaDental/EN");
+        sb.AppendLine("METHOD:REQUEST");
         sb.AppendLine("BEGIN:VEVENT");
+        sb.AppendLine($"UID:{uid}");
         sb.AppendLine($"DTSTAMP:{DateTime.UtcNow:yyyyMMddTHHmmssZ}");
-        sb.AppendLine($"UID:{Guid.NewGuid()}");
-        sb.AppendLine($"DTSTART:{startDate.ToUniversalTime():yyyyMMddTHHmmssZ}");
-        sb.AppendLine($"DTEND:{endDate.ToUniversalTime():yyyyMMddTHHmmssZ}");
+        sb.AppendLine($"DTSTART:{startUtc:yyyyMMddTHHmmssZ}");
+        sb.AppendLine($"DTEND:{endUtc:yyyyMMddTHHmmssZ}");
+        sb.AppendLine("STATUS:CONFIRMED");
         sb.AppendLine($"SUMMARY:{subject}");
         sb.AppendLine($"LOCATION:{location}");
-        sb.AppendLine($"DESCRIPTION:Cita con el Dr./Dra. {doctorName}.");
+        sb.AppendLine($"DESCRIPTION:Cita con {doctorName}.");
+        // Importante para Outlook/Google Calendar:
+        sb.AppendLine($"ORGANIZER;CN={_mailSettings.DisplayName}:MAILTO:{_mailSettings.Mail}");
+        sb.AppendLine($"ATTENDEE;CN={toEmail};RSVP=TRUE:MAILTO:{toEmail}");
+        sb.AppendLine("SEQUENCE:0");
         sb.AppendLine("END:VEVENT");
         sb.AppendLine("END:VCALENDAR");
 
@@ -81,8 +112,7 @@ public class MailService
             <p><strong>Hora:</strong> {startTime:hh\\:mm} hrs</p>
             <p><strong>Odontólogo(a):</strong> {doctorName}</p>
             <p><strong>Sede:</strong> {location}</p>
-            <p>Hemos adjuntado una invitación para que puedas añadirla fácilmente a tu calendario.</p>
-            <p>¡Te esperamos!</p>
-        ";
+            <p>Adjuntamos una invitación (.ics) para añadirla a tu calendario.</p>
+            <p>¡Te esperamos!</p>";
     }
 }

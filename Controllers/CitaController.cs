@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using DTOs.Cita;
 using AppOdontologia.Services;
+
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
@@ -34,16 +35,11 @@ public sealed class CitaController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Post([FromBody] CitaCreateDto dto)
     {
-        // El Repositorio debe devolver: (ok, mensaje, ID_O_CODIGO_ERROR)
         var (ok, msg, idOrCode) = await _repo.CrearAsync(dto);
 
         if (ok && idOrCode.HasValue)
-        {
-            // 201 create
             return CreatedAtAction(nameof(Get), new { id = idOrCode.Value }, new { mensaje = msg, id = idOrCode.Value });
-        }
 
-        // Falla: se usa el helper
         return ToHttp(idOrCode, msg);
     }
 
@@ -55,7 +51,7 @@ public sealed class CitaController : ControllerBase
         return ok ? NoContent() : ToHttp(code, msg);
     }
 
-    // DELETE /api/cita/{id} (Cancelar/Soft Delete)
+    // DELETE /api/cita/{id}
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
@@ -64,21 +60,21 @@ public sealed class CitaController : ControllerBase
     }
 
     // ================================
-    // NUEVO: POST /api/Cita/crear_con_confirmacion
+    // POST /api/Cita/crear_con_confirmacion
     // Crea la cita y envía el correo con .ics
     // ================================
     [HttpPost("crear_con_confirmacion")]
     public async Task<IActionResult> CrearConConfirmacion([FromBody] CitaCreateDto dto)
     {
-        // 1) Crear la cita
         var (ok, mensaje, nuevaCitaId) = await _repo.CrearAsync(dto);
         if (!ok || !nuevaCitaId.HasValue)
             return BadRequest(new { mensaje });
 
-        // 2) Obtener datos para el correo (DTO: CitaEmailDetailsDto)
         var datosCita = await _repo.ObtenerDatosParaCorreoAsync(nuevaCitaId.Value);
 
-        // 3) Enviar correo (no se revierte la creación si falla SMTP)
+        bool emailEnviado = false;
+        string? errorCorreo = null;
+
         if (datosCita is not null)
         {
             try
@@ -92,46 +88,62 @@ public sealed class CitaController : ControllerBase
                     datosCita.OdontologoNombre,
                     datosCita.SedeNombre
                 );
+                emailEnviado = true;
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error al enviar correo de confirmación: {ex.Message}");
+                // No revertimos la cita; devolvemos el error para diagnósticos.
+                errorCorreo = ex.Message;
             }
         }
 
-        return StatusCode(201, new { id = nuevaCitaId.Value });
+        return StatusCode(201, new { id = nuevaCitaId.Value, emailEnviado, errorCorreo });
     }
 
+    // ================================
+    // POST /api/Cita/test_correo?to=...
+    // Prueba directa de SMTP + .ics (sin BD)
+    // ================================
     [HttpPost("test_correo")]
     public async Task<IActionResult> TestCorreo([FromQuery] string to)
     {
         try
         {
-            // Datos dummy para el .ics
             var fecha = DateTime.UtcNow.Date;
             var inicio = new TimeSpan(15, 0, 0);
             var fin = new TimeSpan(15, 30, 0);
 
             await _mailService.SendAppointmentConfirmationAsync(
-                to,
-                "Prueba SMTP",
-                fecha,
-                inicio,
-                fin,
-                "Dra. Prueba",
-                "Sede Prueba"
+                to, "Prueba SMTP", fecha, inicio, fin, "Dra. Prueba", "Sede Prueba"
             );
 
             return Ok(new { enviado = true, a = to });
         }
         catch (Exception ex)
         {
-            return StatusCode(500, new { enviado = false, error = ex.Message });
+            return StatusCode(500, new { enviado = false, tipo = ex.GetType().FullName, error = ex.Message });
         }
     }
 
+    // ================================
+    // GET /api/Cita/diag_mail
+    // Verifica que MailSettings llegue desde Azure
+    // ================================
+    [HttpGet("diag_mail")]
+    public IActionResult DiagMail([FromServices] Microsoft.Extensions.Options.IOptions<MailSettings> opt)
+    {
+        var s = opt.Value;
+        return Ok(new
+        {
+            s.Mail,
+            s.DisplayName,
+            s.Host,
+            s.Port,
+            PasswordSet = !string.IsNullOrWhiteSpace(s.Password)
+        });
+    }
 
-    // Helper para mapear el código de error/negocio del SP al resultado HTTP
+    // Helper para mapear códigos de negocio a HTTP
     private ObjectResult ToHttp(int? codigo, string mensaje) => codigo switch
     {
         404 => NotFound(new { mensaje }),
