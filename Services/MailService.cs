@@ -131,11 +131,23 @@ public class MailService
         {
             Text = icsString
         };
-        // No reasignamos el ContentType, solo modificamos parámetros
-        calendarPart.ContentType.Parameters.Add("method", "REQUEST");
-        calendarPart.ContentType.Parameters.Add("charset", "utf-8");
-        calendarPart.Headers.Add("Content-Class", "urn:content-classes:calendarmessage");
 
+        // Asegurar que los parámetros no se dupliquen
+        if (calendarPart.ContentType.Parameters.Contains("method"))
+            calendarPart.ContentType.Parameters["method"] = "REQUEST";
+        else
+            calendarPart.ContentType.Parameters.Add("method", "REQUEST");
+
+        if (calendarPart.ContentType.Parameters.Contains("charset"))
+            calendarPart.ContentType.Parameters["charset"] = "utf-8";
+        else
+            calendarPart.ContentType.Parameters.Add("charset", "utf-8");
+
+        // Header esencial para Gmail/Outlook
+        if (!calendarPart.Headers.Contains("Content-Class"))
+            calendarPart.Headers.Add("Content-Class", "urn:content-classes:calendarmessage");
+
+        // Multipart tipo "alternative" para que se interprete como evento
         var multipart = new Multipart("alternative") { htmlPart, calendarPart };
         message.Body = multipart;
 
