@@ -3,7 +3,6 @@ using MailKit.Security;
 using Microsoft.Extensions.Options;
 using MimeKit;
 using System.Text;
-using System.IO;
 
 public class MailSettings
 {
@@ -37,21 +36,21 @@ public class MailService
         message.To.Add(MailboxAddress.Parse(toEmail));
         message.Subject = subject;
 
-        // 2) Partes: HTML + CALENDAR (con headers correctos)
+        // 2) Partes: HTML + CALENDAR (MIME correcto)
         var htmlPart = new TextPart("html") { Text = htmlBody };
 
-        var icsBytes = GenerateIcsContent(appointmentDate, startTime, endTime, doctorName, location, subject, toEmail);
+        // ICS como texto plano (UTF-8) para evitar FormatException
+        var icsText = GenerateIcsText(appointmentDate, startTime, endTime, doctorName, location, subject, toEmail);
 
-        var calendarPart = new MimePart("text", "calendar")
+        var calendarPart = new TextPart("calendar")
         {
-            Content = new MimeContent(new MemoryStream(icsBytes), ContentEncoding.Base64),
-            ContentTransferEncoding = ContentEncoding.Base64
+            Text = icsText
         };
         // MIME indispensable para que clientes lo traten como invitación:
         calendarPart.ContentType.Charset = "utf-8";
         calendarPart.ContentType.Parameters.Add("method", "REQUEST");
         calendarPart.ContentType.Parameters.Add("name", "invitacion.ics");
-        calendarPart.ContentDisposition = new ContentDisposition(ContentDisposition.Attachment)
+        calendarPart.ContentDisposition = new ContentDisposition("attachment")
         {
             FileName = "invitacion.ics"
         };
@@ -67,16 +66,18 @@ public class MailService
         await smtp.DisconnectAsync(true);
     }
 
-    // -- ICS con METHOD:REQUEST + ORGANIZER + ATTENDEE (+ UTC con "Z")
-    private byte[] GenerateIcsContent(
+    // ICS con METHOD:REQUEST + ORGANIZER + ATTENDEE (UTC "Z")
+    private string GenerateIcsText(
         DateTime appointmentDate, TimeSpan startTime, TimeSpan endTime,
         string doctorName, string location, string subject, string toEmail)
     {
-        // Construye instantes en UTC
-        var startUtc = new DateTime(appointmentDate.Year, appointmentDate.Month, appointmentDate.Day,
-                                    startTime.Hours, startTime.Minutes, 0, DateTimeKind.Utc);
-        var endUtc = new DateTime(appointmentDate.Year, appointmentDate.Month, appointmentDate.Day,
-                                    endTime.Hours, endTime.Minutes, 0, DateTimeKind.Utc);
+        var startUtc = new DateTime(
+            appointmentDate.Year, appointmentDate.Month, appointmentDate.Day,
+            startTime.Hours, startTime.Minutes, 0, DateTimeKind.Utc);
+
+        var endUtc = new DateTime(
+            appointmentDate.Year, appointmentDate.Month, appointmentDate.Day,
+            endTime.Hours, endTime.Minutes, 0, DateTimeKind.Utc);
 
         var uid = $"{Guid.NewGuid()}@clinicasalegria";
         var sb = new StringBuilder();
@@ -93,14 +94,12 @@ public class MailService
         sb.AppendLine($"SUMMARY:{subject}");
         sb.AppendLine($"LOCATION:{location}");
         sb.AppendLine($"DESCRIPTION:Cita con {doctorName}.");
-        // Importante para Outlook/Google Calendar:
         sb.AppendLine($"ORGANIZER;CN={_mailSettings.DisplayName}:MAILTO:{_mailSettings.Mail}");
         sb.AppendLine($"ATTENDEE;CN={toEmail};RSVP=TRUE:MAILTO:{toEmail}");
         sb.AppendLine("SEQUENCE:0");
         sb.AppendLine("END:VEVENT");
         sb.AppendLine("END:VCALENDAR");
-
-        return Encoding.UTF8.GetBytes(sb.ToString());
+        return sb.ToString();
     }
 
     private string BuildEmailBody(string patientName, DateTime appointmentDate, TimeSpan startTime, string doctorName, string location)
