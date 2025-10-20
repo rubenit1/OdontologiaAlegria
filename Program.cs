@@ -64,7 +64,7 @@ builder.Services.AddScoped<IDbConnection>(sp =>
     return conn;
 });
 
-
+Dapper.DefaultTypeMap.MatchNamesWithUnderscores = true;
 // ====================== REPOSITORIOS ======================
 builder.Services.AddScoped<IAseguradorasRepo, AseguradorasRepo>();
 builder.Services.AddScoped<CalidadRepo>();
