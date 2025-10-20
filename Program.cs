@@ -2,7 +2,9 @@ using AppOdontologia.Services;
 using MailKit;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using System.Data;
 using System.Text;
+using Microsoft.Data.SqlClient;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -49,6 +51,20 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
+//============== NOTIFICACIONES POR WHATSAPP ==============
+// ============== CONEXIÓN SQL (Azure SQL con Microsoft.Data.SqlClient) ==============
+builder.Services.AddScoped<IDbConnection>(sp =>
+{
+    var cfg = sp.GetRequiredService<IConfiguration>();
+    var connString = cfg.GetConnectionString("DefaultConnection");
+    // Usa Microsoft.Data.SqlClient.SqlConnection:
+    var conn = new SqlConnection(connString);
+    // Si quieres, puedes dejar que Dapper abra/cierre automáticamente:
+    // conn.Open();
+    return conn;
+});
+
+
 // ====================== REPOSITORIOS ======================
 builder.Services.AddScoped<IAseguradorasRepo, AseguradorasRepo>();
 builder.Services.AddScoped<CalidadRepo>();
@@ -85,6 +101,9 @@ builder.Services.AddScoped<TratamientoRepo>();
 builder.Services.AddScoped<PlanTratamientoRepo>();
 builder.Services.AddScoped<RolesPermisosRepo>();
 builder.Services.AddScoped<PermisosRepo>();
+builder.Services.AddScoped<IWaPlantillaRepo, WaPlantillaRepo>(); //para las plantillas de whatsapp. esto para el mantenimiento
+builder.Services.AddScoped<IWaTemplateService, WaTemplateService>(); //para las plantillas de whatsapp. esto para ambos (mantenimiento y envio)
+builder.Services.AddScoped<ICitaWhatsappRepo, CitaWhatsappRepo>(); //para las plantillas de whatsapp. para el envio de las plantillas
 
 var app = builder.Build();
 
