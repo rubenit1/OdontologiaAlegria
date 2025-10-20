@@ -1,0 +1,109 @@
+﻿using DTOs.Antecedentes_Medicos;
+using System.Data;
+using Dapper;
+
+public interface IAntecedenteMedicoRepo
+{
+    Task<int> CreateAsync(AntecedenteMedicoRequest r, string usuario);
+    Task<int> UpdateAsync(int id, AntecedenteMedicoRequest r, string usuario);
+    Task<int> DeleteAsync(int id, string usuario);
+    Task<AntecedenteMedicoDto?> GetByPacienteAsync(int pacienteId);
+    Task<AntecedenteMedicoDto?> GetByIdAsync(int id);
+}
+
+public class AntecedenteMedicoRepo : IAntecedenteMedicoRepo
+{
+    private readonly IDbConnection _db;
+    public AntecedenteMedicoRepo(IDbConnection db) { _db = db; }
+
+    public async Task<int> CreateAsync(AntecedenteMedicoRequest r, string usuario)
+    {
+        var id = await _db.ExecuteScalarAsync<int>(
+            "sp_crud_antecedente_medico",
+            new
+            {
+                opcion = 'C',
+                paciente_id = r.pacienteId,
+                enf_sistemicas = r.enfSistemicas,
+                enf_sistemicas_desc = r.enfSistemicasDesc,
+                medicamentos_regular = r.medicamentosRegular,
+                trat_bifosfonatos = r.tratamientoBifosfonatos,
+                trat_bifosfonatos_desc = r.tratamientoBifosfonatosDesc,
+                alergias = r.alergias,
+                alergias_desc = r.alergiasDesc,
+                embarazada = r.embarazada,
+                embarazada_meses = r.embarazadaMeses,
+                habitos_fuma = r.habitosFuma,
+                habitos_alcohol = r.habitosAlcohol,
+                habitos_unas = r.habitosUnas,
+                habitos_rechina = r.habitosRechina,
+                habitos_sustancias = r.habitosSustancias,
+                habitos_otro_desc = r.habitosOtroDesc,
+                dolor_cabeza = r.dolorCabeza,
+                dolor_cabeza_region = r.dolorCabezaRegion,
+                dolor_oido = r.dolorOido,
+                dolor_oido_desc = r.dolorOidoDesc,
+                dolor_cuello = r.dolorCuello,
+                dolor_cuello_desc = r.dolorCuelloDesc,
+                usuario = usuario
+            },
+            commandType: CommandType.StoredProcedure
+        );
+        return id;
+    }
+
+    public Task<int> UpdateAsync(int id, AntecedenteMedicoRequest r, string usuario) =>
+        _db.ExecuteAsync(
+            "sp_crud_antecedente_medico",
+            new
+            {
+                opcion = 'U',
+                id,
+                paciente_id = r.pacienteId,
+                enf_sistemicas = r.enfSistemicas,
+                enf_sistemicas_desc = r.enfSistemicasDesc,
+                medicamentos_regular = r.medicamentosRegular,
+                trat_bifosfonatos = r.tratamientoBifosfonatos,
+                trat_bifosfonatos_desc = r.tratamientoBifosfonatosDesc,
+                alergias = r.alergias,
+                alergias_desc = r.alergiasDesc,
+                embarazada = r.embarazada,
+                embarazada_meses = r.embarazadaMeses,
+                habitos_fuma = r.habitosFuma,
+                habitos_alcohol = r.habitosAlcohol,
+                habitos_unas = r.habitosUnas,
+                habitos_rechina = r.habitosRechina,
+                habitos_sustancias = r.habitosSustancias,
+                habitos_otro_desc = r.habitosOtroDesc,
+                dolor_cabeza = r.dolorCabeza,
+                dolor_cabeza_region = r.dolorCabezaRegion,
+                dolor_oido = r.dolorOido,
+                dolor_oido_desc = r.dolorOidoDesc,
+                dolor_cuello = r.dolorCuello,
+                dolor_cuello_desc = r.dolorCuelloDesc,
+                usuario = usuario
+            },
+            commandType: CommandType.StoredProcedure
+        );
+
+    public Task<int> DeleteAsync(int id, string usuario) =>
+        _db.ExecuteAsync(
+            "sp_crud_antecedente_medico",
+            new { opcion = 'D', id, usuario },
+            commandType: CommandType.StoredProcedure
+        );
+
+    public Task<AntecedenteMedicoDto?> GetByPacienteAsync(int pacienteId) =>
+        _db.QueryFirstOrDefaultAsync<AntecedenteMedicoDto>(
+            "sp_crud_antecedente_medico",
+            new { opcion = 'G', paciente_id = pacienteId },
+            commandType: CommandType.StoredProcedure
+        );
+
+    public Task<AntecedenteMedicoDto?> GetByIdAsync(int id) =>
+        _db.QueryFirstOrDefaultAsync<AntecedenteMedicoDto>(
+            "sp_crud_antecedente_medico",
+            new { opcion = 'I', id },
+            commandType: CommandType.StoredProcedure
+        );
+}

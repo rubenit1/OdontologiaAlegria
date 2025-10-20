@@ -101,6 +101,8 @@ builder.Services.AddScoped<PermisosRepo>();
 builder.Services.AddScoped<IWaPlantillaRepo, WaPlantillaRepo>(); //para las plantillas de whatsapp. esto para el mantenimiento
 builder.Services.AddScoped<IWaTemplateService, WaTemplateService>(); //para las plantillas de whatsapp. esto para ambos (mantenimiento y envio)
 builder.Services.AddScoped<ICitaWhatsappRepo, CitaWhatsappRepo>(); //para las plantillas de whatsapp. para el envio de las plantillas
+builder.Services.AddScoped<IAntecedenteMedicoRepo, AntecedenteMedicoRepo>();
+
 
 var app = builder.Build();
 

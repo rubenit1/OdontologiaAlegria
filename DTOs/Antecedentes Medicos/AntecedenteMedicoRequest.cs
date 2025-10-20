@@ -1,0 +1,33 @@
+﻿namespace DTOs.Antecedentes_Medicos;
+public class AntecedenteMedicoRequest
+{
+    public int pacienteId { get; set; }
+
+    public bool enfSistemicas { get; set; }
+    public string? enfSistemicasDesc { get; set; }
+    public string? medicamentosRegular { get; set; }
+    public bool tratamientoBifosfonatos { get; set; }
+    public string? tratamientoBifosfonatosDesc { get; set; }
+    public bool alergias { get; set; }
+    public string? alergiasDesc { get; set; }
+    public bool? embarazada { get; set; }
+    public int? embarazadaMeses { get; set; }
+    public bool habitosFuma { get; set; }
+    public bool habitosAlcohol { get; set; }
+    public bool habitosUnas { get; set; }
+    public bool habitosRechina { get; set; }
+    public bool habitosSustancias { get; set; }
+    public string? habitosOtroDesc { get; set; }
+    public bool dolorCabeza { get; set; }
+    public string? dolorCabezaRegion { get; set; }
+    public bool dolorOido { get; set; }
+    public string? dolorOidoDesc { get; set; }
+    public bool dolorCuello { get; set; }
+    public string? dolorCuelloDesc { get; set; }
+}
+
+public class AntecedenteMedicoDto : AntecedenteMedicoRequest
+{
+    public int id { get; set; }
+    public bool estado { get; set; }
+}
