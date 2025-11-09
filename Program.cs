@@ -103,7 +103,10 @@ builder.Services.AddScoped<IWaTemplateService, WaTemplateService>(); //para las 
 builder.Services.AddScoped<ICitaWhatsappRepo, CitaWhatsappRepo>(); //para las plantillas de whatsapp. para el envio de las plantillas
 builder.Services.AddScoped<IAntecedenteMedicoRepo, AntecedenteMedicoRepo>();
 
-
+// ====================== RECURRENTE ======================
+builder.Services.Configure<RecurrenteOptions>(
+    builder.Configuration.GetSection("Recurrente"));
+builder.Services.AddHttpClient<RecurrenteClient>();
 var app = builder.Build();
 
 // ====================== MIDDLEWARE ======================
@@ -119,3 +122,11 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 app.Run();
+
+// ====================== OPCIONES RECURRENTE ======================
+public sealed class RecurrenteOptions
+{
+    public string BaseUrl { get; set; } = default!;
+    public string PublicKey { get; set; } = default!;
+    public string SecretKey { get; set; } = default!;
+}
