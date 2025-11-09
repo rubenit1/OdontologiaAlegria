@@ -60,7 +60,9 @@ public sealed class PacienteRepo
             estado = dto.Estado,
             instagram = dto.Instagram,
             tiktok = dto.Tiktok,
-            facebook = dto.Facebook
+            facebook = dto.Facebook,
+            Nombre2 = dto.SegundoNombre,
+            Apellido2 = dto.SegundoApellido
         };
 
         // 3. LLAMADA FLEXIBLE: Usamos CrearFlexible para manejar el resultado de 3 columnas
@@ -129,7 +131,9 @@ public sealed class PacienteRepo
             estado = dto.Estado,
             instagram = dto.Instagram,
             tiktok = dto.Tiktok,
-            facebook = dto.Facebook
+            facebook = dto.Facebook,
+            Nombre2 = dto.SegundoNombre,
+            Apellido2 = dto.SegundoApellido
         };
 
         var pm = await conn.QueryFirstOrDefaultAsync<ProcMsg>(

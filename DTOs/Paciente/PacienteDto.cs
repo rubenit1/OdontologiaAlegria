@@ -3,7 +3,9 @@ public sealed class PacienteDto
 {
     public int Id { get; set; }
     public string? Nombre { get; set; }
+    public string? SegundoNombre { get; set; }
     public string? Apellido { get; set; }
+    public string? SegundoApellido { get; set; }
     public string? Dpi { get; set; }
     public string? Nit { get; set; }
     public string? Direccion { get; set; }

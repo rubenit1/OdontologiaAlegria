@@ -4,7 +4,9 @@ namespace DTOs.Paciente;
 public sealed class PacienteCreateDto
 {
     public string Nombre { get; set; } = default!;
+    public string? SegundoNombre { get; set; }
     public string Apellido { get; set; } = default!;
+    public string? SegundoApellido { get; set; }
     public DateOnly FechaNacimiento { get; set; }
     public string Dpi { get; set; } = default!;
     public string? Nit { get; set; }
