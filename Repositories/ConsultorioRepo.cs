@@ -35,6 +35,15 @@ public sealed class ConsultorioRepo
             commandType: CommandType.StoredProcedure);
     }
 
+        public async Task<IEnumerable<ConsultorioDto>> ListarPorSedeAsync(int sedeId)
+    {
+        using var conn = new SqlConnection(_cs);
+        return await conn.QueryAsync<ConsultorioDto>(
+            SP,
+            new { opcion = 'R', id = (int?)null, sede_id = sedeId, nombre = (string?)null, estado = (bool?)null },
+            commandType: CommandType.StoredProcedure);
+    }
+
     // I: obtener por id
     public async Task<ConsultorioDto?> ObtenerAsync(int id)
     {
