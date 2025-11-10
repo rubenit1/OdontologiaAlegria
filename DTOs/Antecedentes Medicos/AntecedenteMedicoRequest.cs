@@ -24,6 +24,12 @@ public class AntecedenteMedicoRequest
     public string? dolorOidoDesc { get; set; }
     public bool dolorCuello { get; set; }
     public string? dolorCuelloDesc { get; set; }
+    public bool diabetes { get; set; }
+    public string? diabetesPre { get; set; }
+    public string? diabetesPreMedicion { get; set; }
+    public string? diabetesPost { get; set; }
+    public string? diabetesPostMedicion { get; set; }
+    public string? diabetesObs { get; set; }
 }
 
 public class AntecedenteMedicoDto : AntecedenteMedicoRequest

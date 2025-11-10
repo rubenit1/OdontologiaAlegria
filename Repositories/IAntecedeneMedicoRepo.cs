@@ -45,7 +45,13 @@ public class AntecedenteMedicoRepo : IAntecedenteMedicoRepo
                 dolor_oido_desc = r.dolorOidoDesc,
                 dolor_cuello = r.dolorCuello,
                 dolor_cuello_desc = r.dolorCuelloDesc,
-                usuario = usuario
+                usuario = usuario,
+                diabetes = r.diabetes,
+                diabetesPre = r.diabetesPre,
+                diabetesPreMedicion = r.diabetesPreMedicion,
+                diabetesPost = r.diabetesPost,
+                diabetesPostMedicion = r.diabetesPostMedicion,
+                diabetesObs = r.diabetesObs
             },
             commandType: CommandType.StoredProcedure
         );
@@ -81,7 +87,13 @@ public class AntecedenteMedicoRepo : IAntecedenteMedicoRepo
                 dolor_oido_desc = r.dolorOidoDesc,
                 dolor_cuello = r.dolorCuello,
                 dolor_cuello_desc = r.dolorCuelloDesc,
-                usuario = usuario
+                usuario = usuario,
+                diabetes = r.diabetes,
+                diabetesPre = r.diabetesPre,
+                diabetesPreMedicion = r.diabetesPreMedicion,
+                diabetesPost = r.diabetesPost,
+                diabetesPostMedicion = r.diabetesPostMedicion,
+                diabetesObs = r.diabetesObs
             },
             commandType: CommandType.StoredProcedure
         );
