@@ -13,6 +13,11 @@
         [HttpGet] // activos
         public async Task<ActionResult<IEnumerable<ConsultorioDto>>> GetActivos()
             => Ok(await _repo.ListarActivosAsync());
+        
+        //  activos por sede
+        [HttpGet("por-sede/{sedeId:int}")]
+        public async Task<ActionResult<IEnumerable<ConsultorioDto>>> GetPorSede(int sedeId)
+            => Ok(await _repo.ListarPorSedeAsync(sedeId));    
 
         [HttpGet("{id:int}")]
         public async Task<ActionResult<ConsultorioDto>> Get(int id)
