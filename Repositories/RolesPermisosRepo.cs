@@ -2,6 +2,7 @@ using System.Data;
 using Microsoft.Data.SqlClient;
 using Dapper;
 using DTOs.RolPermisos;
+using DTOs.Permisos;
 
 public sealed class RolesPermisosRepo
 {
@@ -35,5 +36,25 @@ public sealed class RolesPermisosRepo
             commandType: CommandType.StoredProcedure);
 
         return Map(pm);
+    }
+
+    // ====== NUEVO: Obtener permisos por nombre de rol ======
+    public async Task<IEnumerable<PermisoDto>> ObtenerPermisosPorNombreRolAsync(string nombreRol)
+    {
+        const string sql = @"
+SELECT DISTINCT 
+       p.Id,
+       p.PermisoNombre,
+       p.Url,
+       p.Icono
+FROM dbo.Permisos AS p
+INNER JOIN dbo.Roles_Permisos AS rp ON rp.PermisosID = p.Id
+INNER JOIN dbo.rol AS r           ON r.id = rp.RolID
+WHERE r.Nombre = @NombreRol;";  // <--- ajusta 'Nombre' al campo real del nombre del rol
+
+        using var conn = new SqlConnection(_cs);
+        var result = await conn.QueryAsync<PermisoDto>(sql, new { NombreRol = nombreRol });
+
+        return result;
     }
 }
