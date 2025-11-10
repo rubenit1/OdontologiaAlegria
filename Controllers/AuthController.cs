@@ -23,7 +23,7 @@ namespace AppOdontologia.Controllers
         // Simulación de usuarios
         private readonly List<Usuario> usuarios = new()
         {
-            new Usuario { Id = 1, UsuarioNombre = "Usuario1", Password = "password1$2025", Rol = "Admin" }
+            new Usuario { Id = 1, UsuarioNombre = "Usuario1", Password = "password1$2025", Rol = "Administrador" }
         };
 
         [HttpPost("login")]
