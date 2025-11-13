@@ -1,4 +1,5 @@
 ﻿namespace DTOs.Antecedentes_Medicos;
+
 public class AntecedenteMedicoRequest
 {
     public int pacienteId { get; set; }
@@ -24,12 +25,24 @@ public class AntecedenteMedicoRequest
     public string? dolorOidoDesc { get; set; }
     public bool dolorCuello { get; set; }
     public string? dolorCuelloDesc { get; set; }
+
     public bool diabetes { get; set; }
     public string? diabetesPre { get; set; }
     public string? diabetesPreMedicion { get; set; }
     public string? diabetesPost { get; set; }
     public string? diabetesPostMedicion { get; set; }
     public string? diabetesObs { get; set; }
+
+    // ==== NUEVOS CAMPOS ====
+    public string? cardiopatias { get; set; }
+    public string? problemasHepaticosRenales { get; set; }
+    public string? alteracionesSanguineas { get; set; }
+    public string? alteracionesHormonales { get; set; }
+    public string? osteoporosis { get; set; }
+    public string? artitisReumatismo { get; set; }
+    public string? gastritisReflujoDesc { get; set; }
+    public string? problemasNerviososDesc { get; set; }
+    public string? asmaProblemasRespiratoriosDesc { get; set; }
 }
 
 public class AntecedenteMedicoDto : AntecedenteMedicoRequest

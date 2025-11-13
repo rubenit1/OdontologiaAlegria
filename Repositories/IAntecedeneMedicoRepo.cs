@@ -51,7 +51,18 @@ public class AntecedenteMedicoRepo : IAntecedenteMedicoRepo
                 diabetesPreMedicion = r.diabetesPreMedicion,
                 diabetesPost = r.diabetesPost,
                 diabetesPostMedicion = r.diabetesPostMedicion,
-                diabetesObs = r.diabetesObs
+                diabetesObs = r.diabetesObs,
+
+                // nuevos campos
+                cardiopatias = r.cardiopatias,
+                problemas_hepaticos_renales = r.problemasHepaticosRenales,
+                alteraciones_sanguineas = r.alteracionesSanguineas,
+                alteraciones_hormonales = r.alteracionesHormonales,
+                osteoporosis = r.osteoporosis,
+                artitis_reumatismo = r.artitisReumatismo,
+                gastritis_reflujo_desc = r.gastritisReflujoDesc,
+                problemas_nerviosos_desc = r.problemasNerviososDesc,
+                asma_problemas_respiratorios_desc = r.asmaProblemasRespiratoriosDesc
             },
             commandType: CommandType.StoredProcedure
         );
@@ -93,7 +104,18 @@ public class AntecedenteMedicoRepo : IAntecedenteMedicoRepo
                 diabetesPreMedicion = r.diabetesPreMedicion,
                 diabetesPost = r.diabetesPost,
                 diabetesPostMedicion = r.diabetesPostMedicion,
-                diabetesObs = r.diabetesObs
+                diabetesObs = r.diabetesObs,
+
+                // nuevos campos
+                cardiopatias = r.cardiopatias,
+                problemas_hepaticos_renales = r.problemasHepaticosRenales,
+                alteraciones_sanguineas = r.alteracionesSanguineas,
+                alteraciones_hormonales = r.alteracionesHormonales,
+                osteoporosis = r.osteoporosis,
+                artitis_reumatismo = r.artitisReumatismo,
+                gastritis_reflujo_desc = r.gastritisReflujoDesc,
+                problemas_nerviosos_desc = r.problemasNerviososDesc,
+                asma_problemas_respiratorios_desc = r.asmaProblemasRespiratoriosDesc
             },
             commandType: CommandType.StoredProcedure
         );
