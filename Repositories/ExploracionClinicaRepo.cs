@@ -1,0 +1,254 @@
+﻿using System.Data;
+using Dapper;
+using Microsoft.Data.SqlClient;
+using DTOs.ExploracionClinica;
+using System.Collections.Generic; // Asegúrate de tener este using para List<T>
+using System.Linq; // Asegúrate de tener este using para .ToList()
+
+public sealed class ExploracionClinicaRepo
+{
+    private readonly string _cs;
+    private const string SP_CRUD = "dbo.sp_crear_exploracion_clinica";
+    private const string SP_ACTUALIZAR = "dbo.sp_actualizar_exploracion_clinica";
+    private const string SP_DESACTIVAR = "dbo.sp_desactivar_exploracion_clinica";
+    private const string SP_OBTENER_COMPLETA = "dbo.sp_obtener_exploracion_completa";
+
+    // Clases para mapear respuestas del SP
+    private sealed class ProcMsg
+    {
+        public string Mensaje { get; set; } = string.Empty;
+        public int? Codigo { get; set; }
+    }
+
+    private sealed class CrearFlexible
+    {
+        public string Mensaje { get; set; } = string.Empty;
+        public int? Codigo { get; set; }
+        public int? ExploracionId { get; set; }
+    }
+
+    private static (bool ok, string mensaje, int? codigo) Map(ProcMsg? pm)
+        => pm is null
+            ? (true, "OK", null)
+            : (!(pm.Codigo is >= 400), pm.Mensaje, pm.Codigo);
+
+    public ExploracionClinicaRepo(IConfiguration cfg)
+        => _cs = cfg.GetConnectionString("DefaultConnection")
+            ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+
+    // CREATE
+    // (Este método ya está CORREGIDO y se ve bien)
+    public async Task<(bool ok, string mensaje, int? id)> CrearAsync(ExploracionClinicaCreateDto dto)
+    {
+        using var conn = new SqlConnection(_cs);
+
+        var parameters = new DynamicParameters();
+
+        // Parámetros de ENTRADA
+        parameters.Add("@cita_id", dto.CitaId);
+        parameters.Add("@paciente_id", dto.PacienteId);
+        parameters.Add("@palpacion_temporales_maseteros", dto.PalpacionTemporalesMaseteros);
+        parameters.Add("@palpacion_atm", dto.PalpacionAtm);
+        parameters.Add("@palpacion_cervicales", dto.PalpacionCervicales);
+        parameters.Add("@guia_canina_derecha", dto.GuiaCaninaDerecha);
+        parameters.Add("@guia_canina_izquierda", dto.GuiaCaninaIzquierda);
+        parameters.Add("@guia_anterior", dto.GuiaAnterior);
+        parameters.Add("@tipo_mordida_id", dto.TipoMordidaId);
+        parameters.Add("@tejidos_blandos_hallazgo", dto.TejidosBlandosHallazgo);
+        parameters.Add("@tejidos_blandos_obs", dto.TejidosBlandosObs);
+        parameters.Add("@encias_hallazgo", dto.EnciasHallazgo);
+        parameters.Add("@encias_obs", dto.EnciasObs);
+        parameters.Add("@lengua_hallazgo", dto.LenguaHallazgo);
+        parameters.Add("@lengua_obs", dto.LenguaObs);
+        parameters.Add("@paladar_hallazgo", dto.PaladarHallazgo);
+        parameters.Add("@paladar_obs", dto.PaladarObs);
+        parameters.Add("@piso_boca_hallazgo", dto.PisoBocaHallazgo);
+        parameters.Add("@piso_boca_obs", dto.PisoBocaObs);
+        parameters.Add("@requiere_escaneo", dto.RequiereEscaneo);
+        parameters.Add("@requiere_rehabilitacion", dto.RequiereRehabilitacion);
+        parameters.Add("@requiere_ortodoncia", dto.RequiereOrtodoncia);
+        parameters.Add("@requiere_ateneo", dto.RequiereAteneo);
+        parameters.Add("@estudios_complementarios", dto.EstudiosComplementarios);
+        parameters.Add("@creado_por_usuario_id", dto.CreadoPorUsuarioId);
+
+        // Parámetro de SALIDA
+        parameters.Add("@exploracion_id",
+                       dbType: DbType.Int32,
+                       direction: ParameterDirection.Output);
+
+        var result = await conn.QueryFirstOrDefaultAsync<CrearFlexible>(
+            SP_CRUD,
+            parameters,
+            commandType: CommandType.StoredProcedure);
+
+        int? nuevoId = parameters.Get<int?>("@exploracion_id");
+
+        if (result is null)
+        {
+            if (nuevoId is null)
+            {
+                return (false, "Error desconocido: El SP no devolvió un ID de exploración.", 500);
+            }
+            return (true, "OK", nuevoId);
+        }
+
+        if (result.Codigo is >= 400)
+        {
+            return (false, result.Mensaje, result.Codigo);
+        }
+
+        return (true, result.Mensaje, nuevoId ?? result.ExploracionId);
+    }
+
+    // READ - Obtener por ID simple
+    // (Este método está bien)
+    public async Task<ExploracionClinicaDto?> ObtenerAsync(int exploracionId)
+    {
+        using var conn = new SqlConnection(_cs);
+        var parameters = new { exploracion_id = exploracionId };
+        return await conn.QueryFirstOrDefaultAsync<ExploracionClinicaDto>(
+            SP_OBTENER_COMPLETA,
+            parameters,
+            commandType: CommandType.StoredProcedure);
+    }
+
+    // READ - Obtener exploración completa con odontograma y radiografías
+    // (Este método está perfecto, QueryMultiple es la forma correcta)
+    public async Task<ExploracionCompletaResult?> ObtenerCompletaAsync(int exploracionId)
+    {
+        using var conn = new SqlConnection(_cs);
+
+        var parameters = new { exploracion_id = exploracionId };
+
+        using var multi = await conn.QueryMultipleAsync(
+            SP_OBTENER_COMPLETA,
+            parameters,
+            commandType: CommandType.StoredProcedure);
+
+        var exploracion = await multi.ReadFirstOrDefaultAsync<ExploracionClinicaDto>();
+        if (exploracion is null) return null;
+
+        var odontograma = (await multi.ReadAsync<DTOs.Odontograma.OdontogramaDto>()).ToList();
+        var superficies = (await multi.ReadAsync<OdontogramaSuperficieResult>()).ToList();
+        var infecciones = (await multi.ReadAsync<OdontogramaInfeccionResult>()).ToList();
+        var tratamientos = (await multi.ReadAsync<OdontogramaTratamientoResult>()).ToList();
+        var radiografias = (await multi.ReadAsync<DTOs.Radiografia.RadiografiaDto>()).ToList();
+
+        return new ExploracionCompletaResult
+        {
+            Exploracion = exploracion,
+            Odontograma = odontograma,
+            Superficies = superficies,
+            Infecciones = infecciones,
+            Tratamientos = tratamientos,
+            Radiografias = radiografias
+        };
+    }
+
+    // ============================================================
+    // UPDATE (CORREGIDO)
+    // ============================================================
+    public async Task<(bool ok, string mensaje, int? codigo)> ActualizarAsync(int id, ExploracionClinicaUpdateDto dto)
+    {
+        using var conn = new SqlConnection(_cs);
+
+        // Se usa DynamicParameters para enviar TODOS los parámetros que el SP espera
+        var parameters = new DynamicParameters();
+
+        // Parámetros de ENTRADA
+        parameters.Add("@exploracion_id", id);
+        parameters.Add("@palpacion_temporales_maseteros", dto.PalpacionTemporalesMaseteros);
+        parameters.Add("@palpacion_atm", dto.PalpacionAtm);
+        parameters.Add("@palpacion_cervicales", dto.PalpacionCervicales);
+        parameters.Add("@guia_canina_derecha", dto.GuiaCaninaDerecha);
+        parameters.Add("@guia_canina_izquierda", dto.GuiaCaninaIzquierda);
+        parameters.Add("@guia_anterior", dto.GuiaAnterior);
+        parameters.Add("@tipo_mordida_id", dto.TipoMordidaId);
+        parameters.Add("@tejidos_blandos_hallazgo", dto.TejidosBlandosHallazgo);
+        parameters.Add("@tejidos_blandos_obs", dto.TejidosBlandosObs);
+        parameters.Add("@encias_hallazgo", dto.EnciasHallazgo);
+        parameters.Add("@encias_obs", dto.EnciasObs);
+        parameters.Add("@lengua_hallazgo", dto.LenguaHallazgo);
+        parameters.Add("@lengua_obs", dto.LenguaObs);
+        parameters.Add("@paladar_hallazgo", dto.PaladarHallazgo);
+        parameters.Add("@paladar_obs", dto.PaladarObs);
+        parameters.Add("@piso_boca_hallazgo", dto.PisoBocaHallazgo);
+        parameters.Add("@piso_boca_obs", dto.PisoBocaObs);
+        parameters.Add("@requiere_escaneo", dto.RequiereEscaneo);
+        parameters.Add("@requiere_rehabilitacion", dto.RequiereRehabilitacion);
+        parameters.Add("@requiere_ortodoncia", dto.RequiereOrtodoncia);
+        parameters.Add("@requiere_ateneo", dto.RequiereAteneo);
+        parameters.Add("@estudios_complementarios", dto.EstudiosComplementarios);
+
+        // Parámetro de Auditoría (El que faltaba)
+        parameters.Add("@usuario_modificacion_id", dto.ModificadoPorUsuarioId);
+
+        var pm = await conn.QueryFirstOrDefaultAsync<ProcMsg>(
+            SP_ACTUALIZAR,
+            parameters, // Se usa el objeto DynamicParameters
+            commandType: CommandType.StoredProcedure);
+
+        return Map(pm);
+    }
+
+    // ============================================================
+    // DELETE (Soft delete) (CORREGIDO)
+    // ============================================================
+    // El método 'DesactivarAsync' debe recibir el ID del usuario que modifica
+    public async Task<(bool ok, string mensaje, int? codigo)> DesactivarAsync(int id, int usuarioModificacionId)
+    {
+        using var conn = new SqlConnection(_cs);
+
+        // Se usan DynamicParameters para enviar AMBOS parámetros que el SP espera
+        var parameters = new DynamicParameters();
+        parameters.Add("@exploracion_id", id);
+        parameters.Add("@usuario_modificacion_id", usuarioModificacionId);
+
+        var pm = await conn.QueryFirstOrDefaultAsync<ProcMsg>(
+            SP_DESACTIVAR,
+            parameters, // Se usa el objeto DynamicParameters
+            commandType: CommandType.StoredProcedure);
+
+        return Map(pm);
+    }
+
+    // Clases auxiliares para mapear resultados de QueryMultiple
+    // (Estas clases están bien definidas y son una buena práctica)
+    public sealed class ExploracionCompletaResult
+    {
+        public ExploracionClinicaDto Exploracion { get; set; } = null!;
+        public List<DTOs.Odontograma.OdontogramaDto> Odontograma { get; set; } = new();
+        public List<OdontogramaSuperficieResult> Superficies { get; set; } = new();
+        public List<OdontogramaInfeccionResult> Infecciones { get; set; } = new();
+        public List<OdontogramaTratamientoResult> Tratamientos { get; set; } = new();
+        public List<DTOs.Radiografia.RadiografiaDto> Radiografias { get; set; } = new();
+    }
+
+    public sealed class OdontogramaSuperficieResult
+    {
+        public int OdontogramaId { get; set; }
+        public int SuperficieDentalId { get; set; }
+        public string SuperficieNombre { get; set; } = string.Empty;
+        public int PiezaDentalId { get; set; }
+    }
+
+    public sealed class OdontogramaInfeccionResult
+    {
+        public int OdontogramaId { get; set; }
+        public int TipoInfeccionId { get; set; }
+        public string TipoInfeccionNombre { get; set; } = string.Empty;
+        public int PiezaDentalId { get; set; }
+    }
+
+    public sealed class OdontogramaTratamientoResult
+    {
+        public int Id { get; set; }
+        public int OdontogramaId { get; set; }
+        public int TratamientoCatalogoId { get; set; }
+        public string TratamientoNombre { get; set; } = string.Empty;
+        public string? TratamientoDescripcion { get; set; }
+        public int Prioridad { get; set; }
+        public string? Notas { get; set; }
+        public int PiezaDentalId { get; set; }
+    }
+}
