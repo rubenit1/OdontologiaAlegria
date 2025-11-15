@@ -102,6 +102,7 @@ builder.Services.AddScoped<IWaPlantillaRepo, WaPlantillaRepo>(); //para las plan
 builder.Services.AddScoped<IWaTemplateService, WaTemplateService>(); //para las plantillas de whatsapp. esto para ambos (mantenimiento y envio)
 builder.Services.AddScoped<ICitaWhatsappRepo, CitaWhatsappRepo>(); //para las plantillas de whatsapp. para el envio de las plantillas
 builder.Services.AddScoped<IAntecedenteMedicoRepo, AntecedenteMedicoRepo>();
+builder.Services.AddScoped<IHistoriaOdontologicaPacienteRepo, HistoriaOdontologicaPacienteRepo>();
 // ============== MÓDULO ODONTOGRAMA ==============
 builder.Services.AddScoped<ExploracionClinicaRepo>();
 builder.Services.AddScoped<OdontogramaRepo>();
