@@ -46,7 +46,7 @@ public sealed class ExploracionClinicaRepo
 
         // Parámetros de ENTRADA
         parameters.Add("@cita_id", dto.CitaId);
-        parameters.Add("@paciente_id", dto.PacienteId);
+        //parameters.Add("@paciente_id", dto.PacienteId);
         parameters.Add("@palpacion_temporales_maseteros", dto.PalpacionTemporalesMaseteros);
         parameters.Add("@palpacion_atm", dto.PalpacionAtm);
         parameters.Add("@palpacion_cervicales", dto.PalpacionCervicales);

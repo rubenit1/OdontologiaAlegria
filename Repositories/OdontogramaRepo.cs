@@ -27,7 +27,9 @@ public sealed class OdontogramaRepo
             ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 
     // GUARDAR ODONTOGRAMA COMPLETO (BULK con UDTTs)
-    public async Task<(bool ok, string mensaje, int? codigo)> GuardarCompletoAsync(OdontogramaCompletoCreateDto dto)
+    public async Task<(bool ok, string mensaje, int? codigo)> GuardarCompletoAsync(
+        OdontogramaCompletoCreateDto dto,
+        int usuarioId) // NUEVO PARÁMETRO
     {
         using var conn = new SqlConnection(_cs);
 
@@ -110,7 +112,7 @@ public sealed class OdontogramaRepo
 
         var parameters = new DynamicParameters();
         parameters.Add("@exploracion_id", dto.ExploracionId);
-        parameters.Add("@usuario_id", dto.CreadoPorUsuarioId); // ⬅️ CAMBIO
+        parameters.Add("@usuario_id", usuarioId); // ✅ CAMBIO: usa el parámetro recibido
         parameters.Add("@odontograma_data", odontogramaTable.AsTableValuedParameter("dbo.OdontogramaTableType"));
         parameters.Add("@superficies_data", superficiesTable.AsTableValuedParameter("dbo.SuperficieAfectadaTableType"));
         parameters.Add("@infecciones_data", infeccionesTable.AsTableValuedParameter("dbo.InfeccionTableType"));
@@ -125,13 +127,17 @@ public sealed class OdontogramaRepo
     }
 
     // ACTUALIZAR UN DIENTE
-    public async Task<(bool ok, string mensaje, int? codigo)> ActualizarDienteAsync(int odontogramaId, OdontogramaUpdateDto dto)
+    public async Task<(bool ok, string mensaje, int? codigo)> ActualizarDienteAsync(
+        int odontogramaId,
+        OdontogramaUpdateDto dto,
+        int usuarioId) //  NUEVO PARÁMETRO
     {
         using var conn = new SqlConnection(_cs);
 
         var parameters = new
         {
             odontograma_id = odontogramaId,
+            usuario_modificacion_id = usuarioId, // ✅ AGREGADO
             vitalidad_dental_id = dto.VitalidadDentalId,
             tiene_caries = dto.TieneCaries,
             nivel_caries_id = dto.NivelCariesId,

@@ -2,7 +2,7 @@
 
 public sealed class OdontogramaCreateDto
 {
-    public int ExploracionId { get; set; }
+    //  MANTENER SOLO ESTOS
     public int PiezaDentalId { get; set; }
     public int? VitalidadDentalId { get; set; }
 
@@ -18,8 +18,6 @@ public sealed class OdontogramaCreateDto
     public int NivelMovilidad { get; set; }
 
     public string? Observaciones { get; set; }
-
-    public int CreadoPorUsuarioId { get; set; }
 
     // Relaciones N:N
     public List<int> SuperficiesAfectadas { get; set; } = new();

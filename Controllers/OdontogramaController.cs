@@ -1,10 +1,11 @@
-﻿using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
+﻿using DTOs.CatalogoOdontologico;
 using DTOs.Odontograma;
-using DTOs.CatalogoOdontologico;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 [ApiController]
-[Route("api/odontograma")]
+[Route("api/[controller]")]
 [Authorize]
 public sealed class OdontogramaController : ControllerBase
 {
@@ -20,24 +21,25 @@ public sealed class OdontogramaController : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult> PostCompleto(OdontogramaCompletoCreateDto dto)
     {
         if (!ModelState.IsValid)
-        {
             return BadRequest(ModelState);
-        }
 
-        var (ok, mensaje, codigo) = await _repo.GuardarCompletoAsync(dto);
+        // Extraer usuario_id del claim JWT
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out int userId))
+            return Unauthorized(new { Mensaje = "Token inválido o usuario no identificado." });
+
+        var (ok, mensaje, codigo) = await _repo.GuardarCompletoAsync(dto, userId);
 
         if (ok)
-        {
             return Ok(new { Mensaje = mensaje });
-        }
 
         if (codigo == StatusCodes.Status404NotFound)
-        {
             return NotFound(new { Mensaje = mensaje });
-        }
 
         return StatusCode(codigo ?? StatusCodes.Status400BadRequest, new { Mensaje = mensaje });
     }
@@ -47,24 +49,25 @@ public sealed class OdontogramaController : ControllerBase
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult> Put(int id, OdontogramaUpdateDto dto)
     {
         if (!ModelState.IsValid)
-        {
             return BadRequest(ModelState);
-        }
 
-        var (ok, mensaje, codigo) = await _repo.ActualizarDienteAsync(id, dto);
+        // Extraer usuario_id del claim JWT
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out int userId))
+            return Unauthorized(new { Mensaje = "Token inválido o usuario no identificado." });
+
+        var (ok, mensaje, codigo) = await _repo.ActualizarDienteAsync(id, dto, userId);
 
         if (ok)
-        {
             return NoContent();
-        }
 
         if (codigo == StatusCodes.Status404NotFound)
-        {
             return NotFound(new { Mensaje = mensaje });
-        }
 
         return StatusCode(codigo ?? StatusCodes.Status400BadRequest, new { Mensaje = mensaje });
     }
