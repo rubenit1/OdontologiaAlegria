@@ -1,10 +1,11 @@
 using AppOdontologia.Services;
 using MailKit;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Data.SqlClient;
 using Microsoft.IdentityModel.Tokens;
+using Repositories;
 using System.Data;
 using System.Text;
-using Microsoft.Data.SqlClient;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -29,7 +30,44 @@ builder.Services.AddCors(options =>
 // ====================== CONTROLADORES & SWAGGER ======================
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+
+// ✅ SWAGGER CON CONFIGURACIÓN JWT
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new Microsoft.OpenApi.Models.OpenApiInfo
+    {
+        Title = "Clínica Alegría API",
+        Version = "v1",
+        Description = "API para gestión de clínica dental"
+    });
+
+    options.AddSecurityDefinition("Bearer", new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        Type = Microsoft.OpenApi.Models.SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        In = Microsoft.OpenApi.Models.ParameterLocation.Header,
+        Description = "Ingresa tu token JWT en el formato: Bearer {token}"
+    });
+
+    options.AddSecurityRequirement(new Microsoft.OpenApi.Models.OpenApiSecurityRequirement
+    {
+        {
+            new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+            {
+                Reference = new Microsoft.OpenApi.Models.OpenApiReference
+                {
+                    Type = Microsoft.OpenApi.Models.ReferenceType.SecurityScheme,
+                    Id = "Bearer"
+                }
+            },
+            Array.Empty<string>()
+        }
+    });
+
+    options.CustomSchemaIds(type => type.FullName);
+});
 
 // ====================== JWT ======================
 builder.Services.AddScoped<JwtService>();
@@ -51,20 +89,17 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
-//============== NOTIFICACIONES POR WHATSAPP ==============
-// ============== CONEXIÓN SQL (Azure SQL con Microsoft.Data.SqlClient) ==============
+// ============== CONEXIÓN SQL ==============
 builder.Services.AddScoped<IDbConnection>(sp =>
 {
     var cfg = sp.GetRequiredService<IConfiguration>();
     var connString = cfg.GetConnectionString("DefaultConnection");
-    // Usa Microsoft.Data.SqlClient.SqlConnection:
     var conn = new SqlConnection(connString);
-    // Si quieres, puedes dejar que Dapper abra/cierre automáticamente:
-    // conn.Open();
     return conn;
 });
 
 Dapper.DefaultTypeMap.MatchNamesWithUnderscores = true;
+
 // ====================== REPOSITORIOS ======================
 builder.Services.AddScoped<IAseguradorasRepo, AseguradorasRepo>();
 builder.Services.AddScoped<CalidadRepo>();
@@ -98,25 +133,29 @@ builder.Services.AddScoped<TratamientoRepo>();
 builder.Services.AddScoped<PlanTratamientoRepo>();
 builder.Services.AddScoped<RolesPermisosRepo>();
 builder.Services.AddScoped<PermisosRepo>();
-builder.Services.AddScoped<IWaPlantillaRepo, WaPlantillaRepo>(); //para las plantillas de whatsapp. esto para el mantenimiento
-builder.Services.AddScoped<IWaTemplateService, WaTemplateService>(); //para las plantillas de whatsapp. esto para ambos (mantenimiento y envio)
-builder.Services.AddScoped<ICitaWhatsappRepo, CitaWhatsappRepo>(); //para las plantillas de whatsapp. para el envio de las plantillas
+builder.Services.AddScoped<IWaPlantillaRepo, WaPlantillaRepo>();
+builder.Services.AddScoped<IWaTemplateService, WaTemplateService>();
+builder.Services.AddScoped<ICitaWhatsappRepo, CitaWhatsappRepo>();
 builder.Services.AddScoped<IAntecedenteMedicoRepo, AntecedenteMedicoRepo>();
 builder.Services.AddScoped<IHistoriaOdontologicaPacienteRepo, HistoriaOdontologicaPacienteRepo>();
-// ============== MÓDULO ODONTOGRAMA ==============
+builder.Services.AddScoped<CatalogoRepo>();
+builder.Services.AddScoped<PresupuestoRepo>();
 builder.Services.AddScoped<ExploracionClinicaRepo>();
 builder.Services.AddScoped<OdontogramaRepo>();
 builder.Services.AddScoped<RadiografiaRepo>();
 builder.Services.AddScoped<CatalogoOdontologicoRepo>();
+
 // ====================== RECURRENTE ======================
 builder.Services.Configure<RecurrenteOptions>(
     builder.Configuration.GetSection("Recurrente"));
 builder.Services.AddHttpClient<RecurrenteClient>();
+
 var app = builder.Build();
 
 // ====================== MIDDLEWARE ======================
 if (app.Environment.IsDevelopment())
 {
+    app.UseDeveloperExceptionPage(); // ✅ Ver errores detallados
     app.UseSwagger();
     app.UseSwaggerUI();
 }
