@@ -62,7 +62,10 @@ public class AntecedenteMedicoRepo : IAntecedenteMedicoRepo
                 artitis_reumatismo = r.artitisReumatismo,
                 gastritis_reflujo_desc = r.gastritisReflujoDesc,
                 problemas_nerviosos_desc = r.problemasNerviososDesc,
-                asma_problemas_respiratorios_desc = r.asmaProblemasRespiratoriosDesc
+                asma_problemas_respiratorios_desc = r.asmaProblemasRespiratoriosDesc,
+                presion_arterial = r.presionArterial,
+                presion_arterial_medicion = r.presionArterialMedicion,
+                presion_arterial_obs = r.presionArterialObs
             },
             commandType: CommandType.StoredProcedure
         );
@@ -115,7 +118,10 @@ public class AntecedenteMedicoRepo : IAntecedenteMedicoRepo
                 artitis_reumatismo = r.artitisReumatismo,
                 gastritis_reflujo_desc = r.gastritisReflujoDesc,
                 problemas_nerviosos_desc = r.problemasNerviososDesc,
-                asma_problemas_respiratorios_desc = r.asmaProblemasRespiratoriosDesc
+                asma_problemas_respiratorios_desc = r.asmaProblemasRespiratoriosDesc,
+                presion_arterial = r.presionArterial,
+                presion_arterial_medicion = r.presionArterialMedicion,
+                presion_arterial_obs = r.presionArterialObs
             },
             commandType: CommandType.StoredProcedure
         );

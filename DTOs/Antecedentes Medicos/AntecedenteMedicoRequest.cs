@@ -43,6 +43,9 @@ public class AntecedenteMedicoRequest
     public string? gastritisReflujoDesc { get; set; }
     public string? problemasNerviososDesc { get; set; }
     public string? asmaProblemasRespiratoriosDesc { get; set; }
+    public bool presionArterial { get; set; }
+    public string? presionArterialMedicion { get; set; }
+    public string? presionArterialObs { get; set; }
 }
 
 public class AntecedenteMedicoDto : AntecedenteMedicoRequest
