@@ -1,9 +1,11 @@
 using AppOdontologia.Services;
 using MailKit;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Data.SqlClient;
 using Microsoft.IdentityModel.Tokens;
 using Repositories;
+using Services;
 using System.Data;
 using System.Text;
 
@@ -144,6 +146,14 @@ builder.Services.AddScoped<ExploracionClinicaRepo>();
 builder.Services.AddScoped<OdontogramaRepo>();
 builder.Services.AddScoped<RadiografiaRepo>();
 builder.Services.AddScoped<CatalogoOdontologicoRepo>();
+builder.Services.AddScoped<IBlobStorageService, BlobStorageService>();
+
+// ====================== CONFIGURAR LÍMITE DE ARCHIVOS (10 MB) ======================
+
+builder.Services.Configure<FormOptions>(options =>
+{
+    options.MultipartBodyLengthLimit = 10 * 1024 * 1024; // 10 MB
+});
 
 // ====================== RECURRENTE ======================
 builder.Services.Configure<RecurrenteOptions>(

@@ -6,45 +6,43 @@ using DTOs.Radiografia;
 public sealed class RadiografiaRepo
 {
     private readonly string _cs;
-    private const string SP_AGREGAR = "dbo.sp_agregar_radiografia";
+    private const string SP_CRUD = "dbo.sp_crud_radiografia";
 
-    private sealed class ProcMsg
+    private sealed class ProcResult
     {
         public string Mensaje { get; set; } = string.Empty;
         public int? Codigo { get; set; }
+        public int? Id { get; set; }
     }
-
-    private sealed class CrearFlexible
-    {
-        public string Mensaje { get; set; } = string.Empty;
-        public int? Codigo { get; set; }
-        public int? RadiogafiaId { get; set; } // Nota: el SP tiene un typo "RadiogafiaId"
-    }
-
-    private static (bool ok, string mensaje, int? codigo) Map(ProcMsg? pm)
-        => pm is null
-            ? (true, "OK", null)
-            : (!(pm.Codigo is >= 400), pm.Mensaje, pm.Codigo);
 
     public RadiografiaRepo(IConfiguration cfg)
         => _cs = cfg.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 
     // CREATE
-    public async Task<(bool ok, string mensaje, int? id)> CrearAsync(RadiografiaCreateDto dto)
+    public async Task<(bool ok, string mensaje, int? id)> CrearAsync(
+        int exploracionId,
+        string categoria,
+        string blobName,
+        string? observaciones,
+        string? dientesIncluidos,
+        int creadoPorUsuarioId)
     {
         using var conn = new SqlConnection(_cs);
 
         var parameters = new
         {
-            exploracion_id = dto.ExploracionId,
-            tipo_radiografia_id = dto.TipoRadiografiaId,
-            dientes_incluidos = dto.DientesIncluidos,
-            archivo_url = dto.ArchivoUrl
+            opcion = 'C',
+            exploracion_id = exploracionId,
+            categoria = categoria,
+            blob_name = blobName,
+            observaciones = observaciones,
+            dientes_incluidos = dientesIncluidos,
+            creado_por_usuario_id = creadoPorUsuarioId
         };
 
-        var result = await conn.QueryFirstOrDefaultAsync<CrearFlexible>(
-            SP_AGREGAR,
+        var result = await conn.QueryFirstOrDefaultAsync<ProcResult>(
+            SP_CRUD,
             parameters,
             commandType: CommandType.StoredProcedure);
 
@@ -53,9 +51,9 @@ public sealed class RadiografiaRepo
             return (false, result.Mensaje, result.Codigo);
         }
 
-        return result is null || result.RadiogafiaId is null
-            ? (false, result?.Mensaje ?? "No se recibió ID de radiografía.", result?.Codigo)
-            : (true, result.Mensaje, result.RadiogafiaId);
+        return result?.Id is not null
+            ? (true, result.Mensaje, result.Id)
+            : (false, result?.Mensaje ?? "No se recibió ID.", result?.Codigo);
     }
 
     // READ - Listar por exploración
@@ -63,23 +61,16 @@ public sealed class RadiografiaRepo
     {
         using var conn = new SqlConnection(_cs);
 
-        var sql = @"
-            SELECT 
-                r.id AS Id,
-                r.exploracion_id AS ExploracionId,
-                r.tipo_radiografia_id AS TipoRadiografiaId,
-                tr.nombre AS TipoRadiografiaNombre,
-                r.dientes_incluidos AS DientesIncluidos,
-                r.archivo_url AS ArchivoUrl,
-                r.fecha AS Fecha,
-                r.estado AS Estado
-            FROM radiografia r
-            INNER JOIN tipo_radiografia tr ON r.tipo_radiografia_id = tr.id
-            WHERE r.exploracion_id = @ExploracionId
-              AND r.estado = 1
-            ORDER BY r.fecha DESC";
+        var parameters = new
+        {
+            opcion = 'R',
+            exploracion_id = exploracionId
+        };
 
-        return await conn.QueryAsync<RadiografiaDto>(sql, new { ExploracionId = exploracionId });
+        return await conn.QueryAsync<RadiografiaDto>(
+            SP_CRUD,
+            parameters,
+            commandType: CommandType.StoredProcedure);
     }
 
     // READ - Obtener por ID
@@ -87,50 +78,48 @@ public sealed class RadiografiaRepo
     {
         using var conn = new SqlConnection(_cs);
 
-        var sql = @"
-            SELECT 
-                r.id AS Id,
-                r.exploracion_id AS ExploracionId,
-                r.tipo_radiografia_id AS TipoRadiografiaId,
-                tr.nombre AS TipoRadiografiaNombre,
-                r.dientes_incluidos AS DientesIncluidos,
-                r.archivo_url AS ArchivoUrl,
-                r.fecha AS Fecha,
-                r.estado AS Estado
-            FROM radiografia r
-            INNER JOIN tipo_radiografia tr ON r.tipo_radiografia_id = tr.id
-            WHERE r.id = @Id";
+        var parameters = new
+        {
+            opcion = 'I',
+            id = id
+        };
 
-        return await conn.QueryFirstOrDefaultAsync<RadiografiaDto>(sql, new { Id = id });
+        return await conn.QueryFirstOrDefaultAsync<RadiografiaDto>(
+            SP_CRUD,
+            parameters,
+            commandType: CommandType.StoredProcedure);
     }
 
-    // UPDATE
+    // UPDATE (solo metadatos, no archivo)
     public async Task<(bool ok, string mensaje, int? codigo)> ActualizarAsync(int id, RadiografiaUpdateDto dto)
     {
         using var conn = new SqlConnection(_cs);
 
-        var sql = @"
-            UPDATE radiografia
-            SET 
-                tipo_radiografia_id = ISNULL(@TipoRadiografiaId, tipo_radiografia_id),
-                dientes_incluidos = ISNULL(@DientesIncluidos, dientes_incluidos),
-                archivo_url = ISNULL(@ArchivoUrl, archivo_url)
-            WHERE id = @Id AND estado = 1";
-
-        var affectedRows = await conn.ExecuteAsync(sql, new
+        var parameters = new
         {
-            Id = id,
-            TipoRadiografiaId = dto.TipoRadiografiaId,
-            DientesIncluidos = dto.DientesIncluidos,
-            ArchivoUrl = dto.ArchivoUrl
-        });
+            opcion = 'U',
+            id = id,
+            categoria = dto.Categoria,
+            observaciones = dto.Observaciones,
+            dientes_incluidos = dto.DientesIncluidos
+        };
 
-        if (affectedRows == 0)
+        var result = await conn.QueryFirstOrDefaultAsync<ProcResult>(
+            SP_CRUD,
+            parameters,
+            commandType: CommandType.StoredProcedure);
+
+        if (result?.Codigo == 404)
         {
-            return (false, "Radiografía no encontrada o ya desactivada.", 404);
+            return (false, result.Mensaje, 404);
         }
 
-        return (true, "Radiografía actualizada correctamente.", 200);
+        if (result?.Codigo is >= 400)
+        {
+            return (false, result.Mensaje, result.Codigo);
+        }
+
+        return (true, result?.Mensaje ?? "Actualizado correctamente.", 200);
     }
 
     // DELETE (Soft delete)
@@ -138,18 +127,27 @@ public sealed class RadiografiaRepo
     {
         using var conn = new SqlConnection(_cs);
 
-        var sql = @"
-            UPDATE radiografia
-            SET estado = 0
-            WHERE id = @Id AND estado = 1";
-
-        var affectedRows = await conn.ExecuteAsync(sql, new { Id = id });
-
-        if (affectedRows == 0)
+        var parameters = new
         {
-            return (false, "Radiografía no encontrada o ya desactivada.", 404);
+            opcion = 'D',
+            id = id
+        };
+
+        var result = await conn.QueryFirstOrDefaultAsync<ProcResult>(
+            SP_CRUD,
+            parameters,
+            commandType: CommandType.StoredProcedure);
+
+        if (result?.Codigo == 404)
+        {
+            return (false, result.Mensaje, 404);
         }
 
-        return (true, "Radiografía desactivada correctamente.", 200);
+        if (result?.Codigo is >= 400)
+        {
+            return (false, result.Mensaje, result.Codigo);
+        }
+
+        return (true, result?.Mensaje ?? "Desactivado correctamente.", 200);
     }
 }
