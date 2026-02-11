@@ -70,6 +70,36 @@ namespace Api.Controllers
         }
 
         // ==========================
+        // GET por paciente
+        // ==========================
+        // GET /api/exploracionclinica/paciente/5
+        [HttpGet("paciente/{pacienteId:int}")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        public async Task<ActionResult<IEnumerable<ExploracionClinicaDto>>> GetByPaciente(int pacienteId)
+        {
+            var exploraciones = await _repo.ListarPorPacienteAsync(pacienteId);
+            return Ok(exploraciones);
+        }
+
+        // ==========================
+        // GET por cita (filtro de seguridad)
+        // ==========================
+        // GET /api/exploracionclinica/cita/5
+        [HttpGet("cita/{citaId:int}")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<ExploracionClinicaDto>> GetByCita(int citaId)
+        {
+            var exploracion = await _repo.ObtenerPorCitaAsync(citaId);
+            if (exploracion is null)
+            {
+                return NotFound(new { Mensaje = "No existe una exploración clínica para esta cita." });
+            }
+
+            return Ok(exploracion);
+        }
+
+        // ==========================
         // POST (CREATE)
         // ==========================
         // POST /api/exploracionclinica

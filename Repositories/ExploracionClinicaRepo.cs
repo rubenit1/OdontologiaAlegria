@@ -112,6 +112,31 @@ public sealed class ExploracionClinicaRepo
             commandType: CommandType.StoredProcedure);
     }
 
+    // READ - Listar exploraciones por paciente
+    // Devuelve todas las exploraciones clínicas de un paciente específico
+    public async Task<IEnumerable<ExploracionClinicaDto>> ListarPorPacienteAsync(int pacienteId)
+    {
+        using var conn = new SqlConnection(_cs);
+        var parameters = new { paciente_id = pacienteId };
+        return await conn.QueryAsync<ExploracionClinicaDto>(
+            "dbo.sp_listar_exploraciones_por_paciente",
+            parameters,
+            commandType: CommandType.StoredProcedure);
+    }
+
+    // READ - Obtener exploración por cita ID
+    // Devuelve la exploración asociada a una cita específica (si existe)
+    // Útil para prevenir duplicados antes de crear una nueva exploración
+    public async Task<ExploracionClinicaDto?> ObtenerPorCitaAsync(int citaId)
+    {
+        using var conn = new SqlConnection(_cs);
+        var parameters = new { cita_id = citaId };
+        return await conn.QueryFirstOrDefaultAsync<ExploracionClinicaDto>(
+            "dbo.sp_obtener_exploracion_por_cita",
+            parameters,
+            commandType: CommandType.StoredProcedure);
+    }
+
     // READ - Obtener exploración completa con odontograma y radiografías
     // (Este método está perfecto, QueryMultiple es la forma correcta)
     public async Task<ExploracionCompletaResult?> ObtenerCompletaAsync(int exploracionId)
