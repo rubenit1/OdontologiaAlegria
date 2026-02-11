@@ -12,6 +12,7 @@ public sealed class ExploracionClinicaRepo
     private const string SP_ACTUALIZAR = "dbo.sp_actualizar_exploracion_clinica";
     private const string SP_DESACTIVAR = "dbo.sp_desactivar_exploracion_clinica";
     private const string SP_OBTENER_COMPLETA = "dbo.sp_obtener_exploracion_completa";
+    private const string SP_OBTENER_POR_ID = "dbo.sp_obtener_exploracion_por_id";
 
     // Clases para mapear respuestas del SP
     private sealed class ProcMsg
@@ -101,13 +102,13 @@ public sealed class ExploracionClinicaRepo
     }
 
     // READ - Obtener por ID simple
-    // (Este método está bien)
+    // (Ahora usa SP específico que devuelve un solo result set)
     public async Task<ExploracionClinicaDto?> ObtenerAsync(int exploracionId)
     {
         using var conn = new SqlConnection(_cs);
         var parameters = new { exploracion_id = exploracionId };
         return await conn.QueryFirstOrDefaultAsync<ExploracionClinicaDto>(
-            SP_OBTENER_COMPLETA,
+            SP_OBTENER_POR_ID,
             parameters,
             commandType: CommandType.StoredProcedure);
     }
