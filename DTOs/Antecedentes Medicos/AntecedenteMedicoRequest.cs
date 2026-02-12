@@ -20,18 +20,27 @@ public class AntecedenteMedicoRequest
     public bool habitosSustancias { get; set; }
     public string? habitosOtroDesc { get; set; }
     public bool dolorCabeza { get; set; }
-    public string? dolorCabezaRegion { get; set; }
+    public bool? dolorCabezaRegionFrontal { get; set; }
+    public bool? dolorCabezaRegionTemporal { get; set; }
+    public bool? dolorCabezaRegionOccipital { get; set; }
+    public string? dolorCabezaFrecuencia { get; set; }
     public bool dolorOido { get; set; }
     public string? dolorOidoDesc { get; set; }
     public bool dolorCuello { get; set; }
     public string? dolorCuelloDesc { get; set; }
 
+    // ==== DIABETES ====
     public bool diabetes { get; set; }
-    public string? diabetesPre { get; set; }
-    public string? diabetesPreMedicion { get; set; }
-    public string? diabetesPost { get; set; }
-    public string? diabetesPostMedicion { get; set; }
+    public decimal? diabetesValorPreprandial { get; set; }  // Valor en ayunas (70-130 mg/dl normal)
+    public decimal? diabetesValorPostprandial { get; set; } // Valor 1-2 hrs después de comer (<180 mg/dl normal)
     public string? diabetesObs { get; set; }
+
+    // ==== PRESIÓN ARTERIAL ====
+    public bool presionArterial { get; set; }
+    public string? presionTipo { get; set; }  // "hipertension" o "hipotension"
+    public string? presionRangoActual { get; set; }  // Ej: "120/80"
+    public bool? presionControlado { get; set; }  // true = controlado, false = no controlado
+    public string? presionControlDescripcion { get; set; }  // Cómo está controlado
 
     // ==== NUEVOS CAMPOS ====
     public string? cardiopatias { get; set; }
@@ -43,9 +52,7 @@ public class AntecedenteMedicoRequest
     public string? gastritisReflujoDesc { get; set; }
     public string? problemasNerviososDesc { get; set; }
     public string? asmaProblemasRespiratoriosDesc { get; set; }
-    public bool presionArterial { get; set; }
-    public string? presionArterialMedicion { get; set; }
-    public string? presionArterialObs { get; set; }
+    public string? otrosPadecimientosDesc { get; set; }  // Cáncer, enfermedades autoinmunes, contagiosas, etc.
 }
 
 public class AntecedenteMedicoDto : AntecedenteMedicoRequest

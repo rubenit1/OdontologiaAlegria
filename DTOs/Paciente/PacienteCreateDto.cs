@@ -13,6 +13,8 @@ public sealed class PacienteCreateDto
     public string Direccion { get; set; }
     public string Email { get; set; }
     public int Telefono { get; set; }
+    public string? TelefonoSecundario { get; set; }
+    public string? TelefonoTerciario { get; set; }
     public bool Estado { get; set; }
     public string? Instagram { get; set; }
     public string? Tiktok { get; set; }

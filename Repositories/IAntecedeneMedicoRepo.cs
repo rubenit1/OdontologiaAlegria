@@ -40,18 +40,25 @@ public class AntecedenteMedicoRepo : IAntecedenteMedicoRepo
                 habitos_sustancias = r.habitosSustancias,
                 habitos_otro_desc = r.habitosOtroDesc,
                 dolor_cabeza = r.dolorCabeza,
-                dolor_cabeza_region = r.dolorCabezaRegion,
+                dolor_cabeza_region_frontal = r.dolorCabezaRegionFrontal,
+                dolor_cabeza_region_temporal = r.dolorCabezaRegionTemporal,
+                dolor_cabeza_region_occipital = r.dolorCabezaRegionOccipital,
+                dolor_cabeza_frecuencia = r.dolorCabezaFrecuencia,
                 dolor_oido = r.dolorOido,
                 dolor_oido_desc = r.dolorOidoDesc,
                 dolor_cuello = r.dolorCuello,
                 dolor_cuello_desc = r.dolorCuelloDesc,
                 usuario = usuario,
                 diabetes = r.diabetes,
-                diabetesPre = r.diabetesPre,
-                diabetesPreMedicion = r.diabetesPreMedicion,
-                diabetesPost = r.diabetesPost,
-                diabetesPostMedicion = r.diabetesPostMedicion,
-                diabetesObs = r.diabetesObs,
+                diabetes_valor_preprandial = r.diabetesValorPreprandial,
+                diabetes_valor_postprandial = r.diabetesValorPostprandial,
+                diabetes_obs = r.diabetesObs,
+
+                presion_arterial = r.presionArterial,
+                presion_tipo = r.presionTipo,
+                presion_rango_actual = r.presionRangoActual,
+                presion_controlado = r.presionControlado,
+                presion_control_descripcion = r.presionControlDescripcion,
 
                 // nuevos campos
                 cardiopatias = r.cardiopatias,
@@ -63,9 +70,7 @@ public class AntecedenteMedicoRepo : IAntecedenteMedicoRepo
                 gastritis_reflujo_desc = r.gastritisReflujoDesc,
                 problemas_nerviosos_desc = r.problemasNerviososDesc,
                 asma_problemas_respiratorios_desc = r.asmaProblemasRespiratoriosDesc,
-                presion_arterial = r.presionArterial,
-                presion_arterial_medicion = r.presionArterialMedicion,
-                presion_arterial_obs = r.presionArterialObs
+                otros_padecimientos_desc = r.otrosPadecimientosDesc
             },
             commandType: CommandType.StoredProcedure
         );
@@ -96,18 +101,25 @@ public class AntecedenteMedicoRepo : IAntecedenteMedicoRepo
                 habitos_sustancias = r.habitosSustancias,
                 habitos_otro_desc = r.habitosOtroDesc,
                 dolor_cabeza = r.dolorCabeza,
-                dolor_cabeza_region = r.dolorCabezaRegion,
+                dolor_cabeza_region_frontal = r.dolorCabezaRegionFrontal,
+                dolor_cabeza_region_temporal = r.dolorCabezaRegionTemporal,
+                dolor_cabeza_region_occipital = r.dolorCabezaRegionOccipital,
+                dolor_cabeza_frecuencia = r.dolorCabezaFrecuencia,
                 dolor_oido = r.dolorOido,
                 dolor_oido_desc = r.dolorOidoDesc,
                 dolor_cuello = r.dolorCuello,
                 dolor_cuello_desc = r.dolorCuelloDesc,
                 usuario = usuario,
                 diabetes = r.diabetes,
-                diabetesPre = r.diabetesPre,
-                diabetesPreMedicion = r.diabetesPreMedicion,
-                diabetesPost = r.diabetesPost,
-                diabetesPostMedicion = r.diabetesPostMedicion,
-                diabetesObs = r.diabetesObs,
+                diabetes_valor_preprandial = r.diabetesValorPreprandial,
+                diabetes_valor_postprandial = r.diabetesValorPostprandial,
+                diabetes_obs = r.diabetesObs,
+
+                presion_arterial = r.presionArterial,
+                presion_tipo = r.presionTipo,
+                presion_rango_actual = r.presionRangoActual,
+                presion_controlado = r.presionControlado,
+                presion_control_descripcion = r.presionControlDescripcion,
 
                 // nuevos campos
                 cardiopatias = r.cardiopatias,
@@ -119,9 +131,7 @@ public class AntecedenteMedicoRepo : IAntecedenteMedicoRepo
                 gastritis_reflujo_desc = r.gastritisReflujoDesc,
                 problemas_nerviosos_desc = r.problemasNerviososDesc,
                 asma_problemas_respiratorios_desc = r.asmaProblemasRespiratoriosDesc,
-                presion_arterial = r.presionArterial,
-                presion_arterial_medicion = r.presionArterialMedicion,
-                presion_arterial_obs = r.presionArterialObs
+                otros_padecimientos_desc = r.otrosPadecimientosDesc
             },
             commandType: CommandType.StoredProcedure
         );
