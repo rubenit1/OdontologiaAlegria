@@ -15,13 +15,16 @@ Se ha implementado un sistema completo de antecedentes médicos con campos detal
 Ejecuta los scripts en este orden:
 
 ```bash
-# 1. Agregar columnas de diabetes y presión arterial
+# 1. Estandarizar nombres de columnas (IMPORTANTE: ejecutar primero)
+sqlcmd -S tu_servidor -d BD_Odontologia -i "Migrations/005_Estandarizar_Nombres_Columnas.sql"
+
+# 2. Agregar columnas de diabetes y presión arterial
 sqlcmd -S tu_servidor -d BD_Odontologia -i "Migrations/006_Update_Antecedente_Medico_Fields.sql"
 
-# 2. Agregar columnas de dolor de cabeza y otros padecimientos
+# 3. Agregar columnas de dolor de cabeza y otros padecimientos
 sqlcmd -S tu_servidor -d BD_Odontologia -i "Migrations/008_Add_Dolor_Cabeza_Otros_Fields.sql"
 
-# 3. Actualizar el stored procedure completo
+# 4. Actualizar el stored procedure completo
 sqlcmd -S tu_servidor -d BD_Odontologia -i "Migrations/009_SP_CRUD_Antecedente_Medico_FINAL.sql"
 ```
 
