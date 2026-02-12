@@ -10,40 +10,56 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-and-deploy:
+  build:
     runs-on: windows-latest
     permissions:
-      id-token: write        # requerido para azure/login
-      contents: read         # requerido para actions/checkout
+      contents: read #This is required for actions/checkout
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
       - name: Set up .NET Core
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.x'
 
-      - name: Restore
-        run: dotnet restore
+      - name: Build with dotnet
+        run: dotnet build --configuration Release
 
-      - name: Build
-        run: dotnet build --configuration Release --no-restore
+      - name: dotnet publish
+        run: dotnet publish -c Release -o "${{env.DOTNET_ROOT}}/myapp"
 
-      - name: Publish
-        run: dotnet publish -c Release -o ./publish
+      - name: Upload artifact for deployment job
+        uses: actions/upload-artifact@v4
+        with:
+          name: .net-app
+          path: ${{env.DOTNET_ROOT}}/myapp
 
+  deploy:
+    runs-on: windows-latest
+    needs: build
+    permissions:
+      id-token: write #This is required for requesting the JWT
+      contents: read #This is required for actions/checkout
+
+    steps:
+      - name: Download artifact from build job
+        uses: actions/download-artifact@v4
+        with:
+          name: .net-app
+      
       - name: Login to Azure
         uses: azure/login@v2
         with:
-          client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_18D8D37C8B0F4C5599D66E11CBC6CAA4 }}
-          tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_3884DF148B5C43F3B735BE10FBE3F52D }}
-          subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_067FBF8C2BE547E4927165493ACA9D97 }}
+          client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_AE22B63FCB7248FE88809E2BD0D5EAC8 }}
+          tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_BC5B2D66B78D45D38BC83483AA786EFA }}
+          subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_12B64041F181470FB831EAB102BEA183 }}
 
       - name: Deploy to Azure Web App
+        id: deploy-to-webapp
         uses: azure/webapps-deploy@v3
         with:
-          app-name: 'DeployOdontologia'   # nombre de tu App Service
+          app-name: 'DeployOdontologia'
           slot-name: 'Production'
-          package: ./publish
+          package: .
+          
