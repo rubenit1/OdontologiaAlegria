@@ -139,7 +139,7 @@ builder.Services.AddScoped<IWaPlantillaRepo, WaPlantillaRepo>();
 builder.Services.AddScoped<IWaTemplateService, WaTemplateService>();
 builder.Services.AddScoped<ICitaWhatsappRepo, CitaWhatsappRepo>();
 builder.Services.AddScoped<IAntecedenteMedicoRepo, AntecedenteMedicoRepo>();
-builder.Services.AddScoped<IHistoriaOdontologicaPacienteRepo, HistoriaOdontologicaPacienteRepo>();
+builder.Services.AddScoped<IHistoriaOdontologicaRepo, HistoriaOdontologicaRepo>();
 builder.Services.AddScoped<CatalogoRepo>();
 builder.Services.AddScoped<PresupuestoRepo>();
 builder.Services.AddScoped<ExploracionClinicaRepo>();
