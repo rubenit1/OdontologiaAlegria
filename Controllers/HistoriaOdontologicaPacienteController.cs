@@ -1,14 +1,15 @@
-using DTOs.HistoriaOdontologica;
+using DTOs.Historia_Odontologica;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 [ApiController]
 [Route("api/historia-odontologica")]
+[Authorize]
 public class HistoriaOdontologicaPacienteController : ControllerBase
 {
-    private readonly IHistoriaOdontologicaPacienteRepo _repo;
+    private readonly IHistoriaOdontologicaRepo _repo;
 
-    public HistoriaOdontologicaPacienteController(
-        IHistoriaOdontologicaPacienteRepo repo)
+    public HistoriaOdontologicaPacienteController(IHistoriaOdontologicaRepo repo)
     {
         _repo = repo;
     }
@@ -26,26 +27,27 @@ public class HistoriaOdontologicaPacienteController : ControllerBase
 
     // CREATE: crear historia para un paciente
     [HttpPost]
-    public async Task<IActionResult> Create([FromBody] HistoriaOdontologicaPacienteRequest body)
+    public async Task<IActionResult> Create([FromBody] HistoriaOdontologicaRequest body)
     {
-        // Opcional: podrías validar que no exista ya una historia para ese paciente
-        // y devolver 409 Conflict si ya hay registro.
-
-        var id = await _repo.CreateAsync(body);
+        var usuario = User.Identity?.Name ?? "sistema";
+        var id = await _repo.CreateAsync(body, usuario);
         return Ok(new { id });
     }
 
     // UPDATE: actualizar historia de un paciente
     [HttpPut("paciente/{pacienteId:int}")]
-    public async Task<IActionResult> Update(int pacienteId, [FromBody] HistoriaOdontologicaPacienteRequest body)
+    public async Task<IActionResult> Update(int pacienteId, [FromBody] HistoriaOdontologicaRequest body)
     {
-        // Nos aseguramos de trabajar con el pacienteId de la ruta
+        var usuario = User.Identity?.Name ?? "sistema";
+        
+        // Buscamos el registro actual para obtener su ID interno
+        var current = await _repo.GetByPacienteAsync(pacienteId);
+        if (current == null)
+            return NotFound(new { mensaje = "No existe una historia para este paciente." });
+
         body.pacienteId = pacienteId;
-
-        var rows = await _repo.UpdateAsync(pacienteId, body);
-        if (rows == 0)
-            return NotFound();
-
+        await _repo.UpdateAsync(current.id, body, usuario);
+        
         return Ok(new { ok = true });
     }
 }
