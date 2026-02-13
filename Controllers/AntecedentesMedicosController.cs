@@ -1,8 +1,10 @@
 ﻿using DTOs.Antecedentes_Medicos;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 [ApiController]
 [Route("api/antecedentes-medicos")]
+[Authorize]
 public class AntecedentesMedicosController : ControllerBase
 {
     private readonly IAntecedenteMedicoRepo _repo;
@@ -24,7 +26,7 @@ public class AntecedentesMedicosController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] AntecedenteMedicoRequest body)
     {
-        var usuario = "api"; // o User.Identity.Name si usas JWT
+        var usuario = User.Identity?.Name ?? "sistema"; 
         var id = await _repo.CreateAsync(body, usuario);
         return Ok(new { id });
     }
@@ -33,7 +35,7 @@ public class AntecedentesMedicosController : ControllerBase
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(int id, [FromBody] AntecedenteMedicoRequest body)
     {
-        var usuario = "api";
+        var usuario = User.Identity?.Name ?? "sistema";
         await _repo.UpdateAsync(id, body, usuario);
         return Ok(new { ok = true });
     }
@@ -42,8 +44,9 @@ public class AntecedentesMedicosController : ControllerBase
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
-        var usuario = "api";
+        var usuario = User.Identity?.Name ?? "sistema";
         await _repo.DeleteAsync(id, usuario);
         return Ok(new { ok = true });
     }
 }
+
