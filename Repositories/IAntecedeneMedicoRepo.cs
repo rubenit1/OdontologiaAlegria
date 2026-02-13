@@ -16,9 +16,23 @@ public class AntecedenteMedicoRepo : IAntecedenteMedicoRepo
     private readonly IDbConnection _db;
     public AntecedenteMedicoRepo(IDbConnection db) { _db = db; }
 
+    // Clases para mapear la respuesta del SP
+    private sealed class ProcMsg
+    {
+        public string Mensaje { get; set; } = string.Empty;
+        public int? Codigo { get; set; }
+    }
+
+    private sealed class CrearFlexible
+    {
+        public string Mensaje { get; set; } = string.Empty;
+        public int? Codigo { get; set; }
+        public int? id { get; set; }
+    }
+
     public async Task<int> CreateAsync(AntecedenteMedicoRequest r, string usuario)
     {
-        var id = await _db.ExecuteScalarAsync<int>(
+        var result = await _db.QueryFirstOrDefaultAsync<CrearFlexible>(
             "sp_crud_antecedente_medico",
             new
             {
@@ -74,11 +88,18 @@ public class AntecedenteMedicoRepo : IAntecedenteMedicoRepo
             },
             commandType: CommandType.StoredProcedure
         );
-        return id;
+
+        if (result?.Codigo >= 400)
+        {
+            throw new System.Exception(result.Mensaje);
+        }
+
+        return result?.id ?? 0;
     }
 
-    public Task<int> UpdateAsync(int id, AntecedenteMedicoRequest r, string usuario) =>
-        _db.ExecuteAsync(
+    public async Task<int> UpdateAsync(int id, AntecedenteMedicoRequest r, string usuario)
+    {
+        var result = await _db.QueryFirstOrDefaultAsync<ProcMsg>(
             "sp_crud_antecedente_medico",
             new
             {
@@ -135,6 +156,14 @@ public class AntecedenteMedicoRepo : IAntecedenteMedicoRepo
             },
             commandType: CommandType.StoredProcedure
         );
+
+        if (result?.Codigo >= 400)
+        {
+            throw new System.Exception(result.Mensaje);
+        }
+
+        return result?.Codigo ?? 0;
+    }
 
     public Task<int> DeleteAsync(int id, string usuario) =>
         _db.ExecuteAsync(
