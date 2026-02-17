@@ -104,4 +104,26 @@ public sealed class OdontogramaController : ControllerBase
 
         return Ok(sugerencias);
     }
+
+    // POST /api/odontograma/pieza
+    [HttpPost("pieza")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult> PostPieza(OdontogramaPiezaUpdateDto dto)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out int userId))
+            return Unauthorized(new { Mensaje = "Token inválido o usuario no identificado." });
+
+        var (ok, mensaje, codigo) = await _repo.GuardarPiezaGranularAsync(dto, userId);
+
+        if (ok)
+            return Ok(new { Mensaje = mensaje });
+
+        return StatusCode(codigo ?? StatusCodes.Status400BadRequest, new { Mensaje = mensaje });
+    }
 }

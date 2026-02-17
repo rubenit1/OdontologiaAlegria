@@ -46,6 +46,21 @@ public sealed class OdontogramaRepo
         odontogramaTable.Columns.Add("nivel_dolor", typeof(int));
         odontogramaTable.Columns.Add("nivel_movilidad", typeof(int));
         odontogramaTable.Columns.Add("observaciones", typeof(string));
+        // Nuevos campos
+        odontogramaTable.Columns.Add("tiene_dolor_presion", typeof(bool));
+        odontogramaTable.Columns.Add("tiene_sensibilidad_temperatura", typeof(bool));
+        odontogramaTable.Columns.Add("es_avulsion", typeof(bool));
+        odontogramaTable.Columns.Add("tiene_cambio_color", typeof(bool));
+        odontogramaTable.Columns.Add("tiene_desgaste", typeof(bool));
+        odontogramaTable.Columns.Add("tiene_restauracion_deficiente", typeof(bool));
+        odontogramaTable.Columns.Add("tiene_restauracion_funcional", typeof(bool));
+        odontogramaTable.Columns.Add("endodoncia_funcional", typeof(bool));
+        odontogramaTable.Columns.Add("endodoncia_infuncional", typeof(bool));
+        odontogramaTable.Columns.Add("tiene_implante", typeof(bool));
+        odontogramaTable.Columns.Add("esta_impactado", typeof(bool));
+        odontogramaTable.Columns.Add("es_supernumerario", typeof(bool));
+        odontogramaTable.Columns.Add("tiene_desmineralizacion", typeof(bool));
+        odontogramaTable.Columns.Add("tiene_quiste", typeof(bool));
 
         foreach (var diente in dto.Dientes)
         {
@@ -60,7 +75,22 @@ public sealed class OdontogramaRepo
                 diente.EstaRetenido,
                 diente.NivelDolor,
                 diente.NivelMovilidad,
-                diente.Observaciones ?? (object)DBNull.Value
+                diente.Observaciones ?? (object)DBNull.Value,
+                // Nuevos campos
+                diente.TieneDolorPresion,
+                diente.TieneSensibilidadTemperatura,
+                diente.EsAvulsion,
+                diente.TieneCambioColor,
+                diente.TieneDesgaste,
+                diente.TieneRestauracionDeficiente,
+                diente.TieneRestauracionFuncional,
+                diente.EndodonciaFuncional,
+                diente.EndodonciaInfuncional,
+                diente.TieneImplante,
+                diente.EstaImpactado,
+                diente.EsSupernumerario,
+                diente.TieneDesmineralizacion,
+                diente.TieneQuiste
             );
         }
 
@@ -147,7 +177,22 @@ public sealed class OdontogramaRepo
             esta_retenido = dto.EstaRetenido,
             nivel_dolor = dto.NivelDolor,
             nivel_movilidad = dto.NivelMovilidad,
-            observaciones = dto.Observaciones
+            observaciones = dto.Observaciones,
+            // Nuevos campos
+            tiene_dolor_presion = dto.TieneDolorPresion,
+            tiene_sensibilidad_temperatura = dto.TieneSensibilidadTemperatura,
+            es_avulsion = dto.EsAvulsion,
+            tiene_cambio_color = dto.TieneCambioColor,
+            tiene_desgaste = dto.TieneDesgaste,
+            tiene_restauracion_deficiente = dto.TieneRestauracionDeficiente,
+            tiene_restauracion_funcional = dto.TieneRestauracionFuncional,
+            endodoncia_funcional = dto.EndodonciaFuncional,
+            endodoncia_infuncional = dto.EndodonciaInfuncional,
+            tiene_implante = dto.TieneImplante,
+            esta_impactado = dto.EstaImpactado,
+            es_supernumerario = dto.EsSupernumerario,
+            tiene_desmineralizacion = dto.TieneDesmineralizacion,
+            tiene_quiste = dto.TieneQuiste
         };
 
         var pm = await conn.QueryFirstOrDefaultAsync<ProcMsg>(
@@ -193,5 +238,51 @@ public sealed class OdontogramaRepo
             SP_OBTENER_SUGERENCIAS,
             parameters,
             commandType: CommandType.StoredProcedure);
+    }
+
+    // GUARDAR UNA PIEZA INDIVIDUAL (Granular / Auto-save)
+    public async Task<(bool ok, string mensaje, int? codigo)> GuardarPiezaGranularAsync(
+        OdontogramaPiezaUpdateDto dto,
+        int usuarioId)
+    {
+        using var conn = new SqlConnection(_cs);
+
+        // 1. Preparar Hallazgos
+        var hallazgosTable = new DataTable();
+        hallazgosTable.Columns.Add("hallazgo_id", typeof(int));
+        foreach (var id in dto.HallazgosIds)
+            hallazgosTable.Rows.Add(id);
+
+        // 2. Preparar Superficies
+        var superficiesTable = new DataTable();
+        superficiesTable.Columns.Add("pieza_dental_id", typeof(int));
+        superficiesTable.Columns.Add("superficie_dental_id", typeof(int));
+        foreach (var id in dto.SuperficiesAfectadas)
+            superficiesTable.Rows.Add(dto.PiezaDentalId, id);
+
+        // 3. Preparar Tratamientos
+        var tratamientosTable = new DataTable();
+        tratamientosTable.Columns.Add("pieza_dental_id", typeof(int));
+        tratamientosTable.Columns.Add("tratamiento_catalogo_id", typeof(int));
+        tratamientosTable.Columns.Add("prioridad", typeof(int));
+        tratamientosTable.Columns.Add("notas", typeof(string));
+        foreach (var t in dto.TratamientosSugeridos)
+            tratamientosTable.Rows.Add(dto.PiezaDentalId, t.TratamientoCatalogoId, t.Prioridad, t.Notas ?? (object)DBNull.Value);
+
+        var parameters = new DynamicParameters();
+        parameters.Add("@exploracion_id", dto.ExploracionId);
+        parameters.Add("@pieza_dental_id", dto.PiezaDentalId);
+        parameters.Add("@usuario_id", usuarioId);
+        parameters.Add("@observaciones", dto.Observaciones ?? (object)DBNull.Value);
+        parameters.Add("@hallazgos_data", hallazgosTable.AsTableValuedParameter("dbo.HallazgoTableType"));
+        parameters.Add("@superficies_data", superficiesTable.AsTableValuedParameter("dbo.SuperficieAfectadaTableType"));
+        parameters.Add("@tratamientos_data", tratamientosTable.AsTableValuedParameter("dbo.TratamientoSugeridoTableType"));
+
+        var pm = await conn.QueryFirstOrDefaultAsync<ProcMsg>(
+            "dbo.sp_guardar_pieza_odontograma",
+            parameters,
+            commandType: CommandType.StoredProcedure);
+
+        return Map(pm);
     }
 }
