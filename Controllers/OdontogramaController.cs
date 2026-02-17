@@ -16,61 +16,6 @@ public sealed class OdontogramaController : ControllerBase
         _repo = repo;
     }
 
-    // POST /api/odontograma/completo
-    [HttpPost("completo")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<ActionResult> PostCompleto(OdontogramaCompletoCreateDto dto)
-    {
-        if (!ModelState.IsValid)
-            return BadRequest(ModelState);
-
-        // Extraer usuario_id del claim JWT
-        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-
-        if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out int userId))
-            return Unauthorized(new { Mensaje = "Token inválido o usuario no identificado." });
-
-        var (ok, mensaje, codigo) = await _repo.GuardarCompletoAsync(dto, userId);
-
-        if (ok)
-            return Ok(new { Mensaje = mensaje });
-
-        if (codigo == StatusCodes.Status404NotFound)
-            return NotFound(new { Mensaje = mensaje });
-
-        return StatusCode(codigo ?? StatusCodes.Status400BadRequest, new { Mensaje = mensaje });
-    }
-
-    // PUT /api/odontograma/{id}
-    [HttpPut("{id:int}")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<ActionResult> Put(int id, OdontogramaUpdateDto dto)
-    {
-        if (!ModelState.IsValid)
-            return BadRequest(ModelState);
-
-        // Extraer usuario_id del claim JWT
-        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-
-        if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out int userId))
-            return Unauthorized(new { Mensaje = "Token inválido o usuario no identificado." });
-
-        var (ok, mensaje, codigo) = await _repo.ActualizarDienteAsync(id, dto, userId);
-
-        if (ok)
-            return NoContent();
-
-        if (codigo == StatusCodes.Status404NotFound)
-            return NotFound(new { Mensaje = mensaje });
-
-        return StatusCode(codigo ?? StatusCodes.Status400BadRequest, new { Mensaje = mensaje });
-    }
 
     // GET /api/odontograma/reporte/{exploracionId}
     [HttpGet("reporte/{exploracionId:int}")]
@@ -125,5 +70,19 @@ public sealed class OdontogramaController : ControllerBase
             return Ok(new { Mensaje = mensaje });
 
         return StatusCode(codigo ?? StatusCodes.Status400BadRequest, new { Mensaje = mensaje });
+    }
+
+    // GET /api/odontograma/catalogo-hallazgos
+    [HttpGet("catalogo-hallazgos")]
+    public async Task<ActionResult<IEnumerable<HallazgoCatalogoDto>>> GetCatalogoHallazgos()
+    {
+        return Ok(await _repo.ObtenerHallazgosCatalogoAsync());
+    }
+
+    // GET /api/odontograma/catalogo-superficies
+    [HttpGet("catalogo-superficies")]
+    public async Task<ActionResult<IEnumerable<SuperficieCatalogoDto>>> GetCatalogoSuperficies()
+    {
+        return Ok(await _repo.ObtenerSuperficiesCatalogoAsync());
     }
 }
