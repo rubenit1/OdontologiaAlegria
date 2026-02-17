@@ -240,27 +240,24 @@ public sealed class OdontogramaRepo
             commandType: CommandType.StoredProcedure);
     }
 
-    // GUARDAR UNA PIEZA INDIVIDUAL (Granular / Auto-save)
+    // GUARDAR UNA PIEZA INDIVIDUAL (Ultra-Granular / Auto-save)
     public async Task<(bool ok, string mensaje, int? codigo)> GuardarPiezaGranularAsync(
         OdontogramaPiezaUpdateDto dto,
         int usuarioId)
     {
         using var conn = new SqlConnection(_cs);
 
-        // 1. Preparar Hallazgos
+        // 1. Preparar Hallazgos con Superficie
         var hallazgosTable = new DataTable();
         hallazgosTable.Columns.Add("hallazgo_id", typeof(int));
-        foreach (var id in dto.HallazgosIds)
-            hallazgosTable.Rows.Add(id);
+        hallazgosTable.Columns.Add("superficie_id", typeof(int));
+        
+        foreach (var det in dto.DiagnosticosDetalle)
+        {
+            hallazgosTable.Rows.Add(det.HallazgoId, (object)det.SuperficieId ?? DBNull.Value);
+        }
 
-        // 2. Preparar Superficies
-        var superficiesTable = new DataTable();
-        superficiesTable.Columns.Add("pieza_dental_id", typeof(int));
-        superficiesTable.Columns.Add("superficie_dental_id", typeof(int));
-        foreach (var id in dto.SuperficiesAfectadas)
-            superficiesTable.Rows.Add(dto.PiezaDentalId, id);
-
-        // 3. Preparar Tratamientos
+        // 2. Preparar Tratamientos
         var tratamientosTable = new DataTable();
         tratamientosTable.Columns.Add("pieza_dental_id", typeof(int));
         tratamientosTable.Columns.Add("tratamiento_catalogo_id", typeof(int));
@@ -275,7 +272,6 @@ public sealed class OdontogramaRepo
         parameters.Add("@usuario_id", usuarioId);
         parameters.Add("@observaciones", dto.Observaciones ?? (object)DBNull.Value);
         parameters.Add("@hallazgos_data", hallazgosTable.AsTableValuedParameter("dbo.HallazgoTableType"));
-        parameters.Add("@superficies_data", superficiesTable.AsTableValuedParameter("dbo.SuperficieAfectadaTableType"));
         parameters.Add("@tratamientos_data", tratamientosTable.AsTableValuedParameter("dbo.TratamientoSugeridoTableType"));
 
         var pm = await conn.QueryFirstOrDefaultAsync<ProcMsg>(
