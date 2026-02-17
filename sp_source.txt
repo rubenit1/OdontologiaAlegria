@@ -1,0 +1,225 @@
+Text                                                                                                                                                                                                                                                           
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+CREATE PROCEDURE [dbo].[sp_crud_paciente_preferencia]
+                                                                                                                                                                                                        
+    @opcion CHAR(1),
+                                                                                                                                                                                                                                         
+    @paciente_id INT = NULL,
+                                                                                                                                                                                                                                 
+    @preferencia_id INT = NULL,
+                                                                                                                                                                                                                              
+    @nota VARCHAR(255) = NULL,
+                                                                                                                                                                                                                               
+    @estado BIT = 1 
+                                                                                                                                                                                                                                         
+AS
+                                                                                                                                                                                                                                                           
+BEGIN
+                                                                                                                                                                                                                                                        
+    SET NOCOUNT ON;
+                                                                                                                                                                                                                                          
+
+                                                                                                                                                                                                                                                             
+    BEGIN TRY
+                                                                                                                                                                                                                                                
+
+                                                                                                                                                                                                                                                             
+        IF @opcion = 'C'
+                                                                                                                                                                                                                                     
+        BEGIN
+                                                                                                                                                                                                                                                
+            IF @paciente_id IS NULL OR @preferencia_id IS NULL
+                                                                                                                                                                                               
+            BEGIN
+                                                                                                                                                                                                                                            
+                SELECT 'Error: paciente_id y preferencia_id son obligatorios para registrar.' AS Mensaje, 400 AS Codigo;
+                                                                                                                                     
+                RETURN;
+                                                                                                                                                                                                                                      
+            END
+                                                                                                                                                                                                                                              
+
+                                                                                                                                                                                                                                                             
+            IF NOT EXISTS (SELECT 1 FROM dbo.paciente WHERE id = @paciente_id)
+                                                                                                                                                                               
+            BEGIN
+                                                                                                                                                                                                                                            
+                SELECT 'Error: El paciente asociado no existe.' AS Mensaje, 404 AS Codigo;
+                                                                                                                                                                   
+                RETURN;
+                                                                                                                                                                                                                                      
+            END
+                                                                                                                                                                                                                                              
+
+                                                                                                                                                                                                                                                             
+            IF NOT EXISTS (SELECT 1 FROM preferencia_catalogo WHERE id = @preferencia_id)
+                                                                                                                                                                    
+            BEGIN
+                                                                                                                                                                                                                                            
+                SELECT 'Error: La preferencia no existe en el catálogo.' AS Mensaje, 404 AS Codigo;
+                                                                                                                                                          
+                RETURN;
+                                                                                                                                                                                                                                      
+            END
+                                                                                                                                                                                                                                              
+
+                                                                                                                                                                                                                                                             
+            IF EXISTS (SELECT 1 FROM dbo.paciente_preferencia WHERE paciente_id = @paciente_id AND preferencia_id = @preferencia_id AND estado = 1)
+                                                                                                          
+            BEGIN
+                                                                                                                                                                                                                                            
+                SELECT 'Advertencia: Esta preferencia ya está registrada como activa. Usar opción U para actualizar la nota.' AS Mensaje, 200 AS Codigo;
+                                                                                                     
+                RETURN;
+                                                                                                                                                                                                                                      
+            END
+                                                                                                                                                                                                                                              
+
+                                                                                                                                                                                                                                                             
+            INSERT INTO dbo.paciente_preferencia (paciente_id, preferencia_id, nota, estado)
+                                                                                                                                                                 
+            VALUES (@paciente_id, @preferencia_id, @nota, ISNULL(@estado, 1));
+                                                                                                                                                                               
+            
+                                                                                                                                                                                                                                                 
+            SELECT 'Preferencia registrada correctamente.' AS Mensaje, 201 AS Codigo;
+                                                                                                                                                                        
+        END
+                                                                                                                                                                                                                                                  
+
+                                                                                                                                                                                                                                                             
+        ELSE IF @opcion = 'R'
+                                                                                                                                                                                                                                
+        BEGIN
+                                                                                                                                                                                                                                                
+            IF @paciente_id IS NULL
+                                                                                                                                                                                                                          
+            BEGIN
+                                                                                                                                                                                                                                            
+                SELECT 'Error: paciente_id es requerido para listar las preferencias.' AS Mensaje, 400 AS Codigo;
+                                                                                                                                            
+                RETURN;
+                                                                                                                                                                                                                                      
+            END
+                                                                                                                                                                                                                                              
+            
+                                                                                                                                                                                                                                                 
+            SELECT
+                                                                                                                                                                                                                                           
+                pp.paciente_id,
+                                                                                                                                                                                                                              
+                pp.preferencia_id,
+                                                                                                                                                                                                                           
+                pc.nombre AS nombre_preferencia, 
+                                                                                                                                                                                                            
+                pp.nota,
+                                                                                                                                                                                                                                     
+                pp.estado
+                                                                                                                                                                                                                                    
+            FROM dbo.paciente_preferencia pp
+                                                                                                                                                                                                                 
+            INNER JOIN dbo.preferencia_catalogo pc ON pp.preferencia_id = pc.id
+                                                                                                                                                                              
+            WHERE pp.paciente_id = @paciente_id AND pp.estado = 1; 
+                                                                                                                                                                                          
+        END
+                                                                                                                                                                                                                                                  
+
+                                                                                                                                                                                                                                                             
+        ELSE IF @opcion = 'U'
+                                                                                                                                                                                                                                
+        BEGIN
+                                                                                                                                                                                                                                                
+            IF @paciente_id IS NULL OR @preferencia_id IS NULL
+                                                                                                                                                                                               
+            BEGIN
+                                                                                                                                                                                                                                            
+                SELECT 'Error: paciente_id y preferencia_id son obligatorios para actualizar.' AS Mensaje, 400 AS Codigo;
+                                                                                                                                    
+                RETURN;
+                                                                                                                                                                                                                                      
+            END
+                                                                                                                                                                                                                                              
+
+                                                                                                                                                                                                                                                             
+            IF NOT EXISTS (SELECT 1 FROM dbo.paciente_preferencia WHERE paciente_id = @paciente_id AND preferencia_id = @preferencia_id)
+                                                                                                                     
+            BEGIN
+                                                                                                                                                                                                                                            
+                SELECT 'Error: La preferencia paciente-catálogo no existe.' AS Mensaje, 404 AS Codigo;
+                                                                                                                                                       
+                RETURN;
+                                                                                                                                                                                                                                      
+            END
+                                                                                                                                                                                                                                              
+
+                                                                                                                                                                                                                                                             
+            UPDATE dbo.paciente_preferencia
+                                                                                                                                                                                                                  
+            SET  
+                                                                                                                                                                                                                                            
+                nota = ISNULL(@nota, nota),
+                                                                                                                                                                                                                  
+                estado = ISNULL(@estado, estado) 
+                                                                                                                                                                                                            
+            WHERE paciente_id = @paciente_id AND preferencia_id = @preferencia_id;
+                                                                                                                                                                           
+
+                                                                                                                                                                                                                                                             
+            SELECT 'Preferencia del paciente actualizada correctamente.' AS Mensaje, 204 AS Codigo;
+                                                                                                                                                          
+        END
+                                                                                                                                                                                                                                                  
+
+                                                                                                                                                                                                                                                             
+        ELSE IF @opcion = 'D'
+                                                                                                                                                                                                                                
+        BEGIN
+                                                                                                                                                                                                                                                
+            IF @paciente_id IS NULL OR @preferencia_id IS NULL
+                                                                                                                                                                                               
+            BEGIN
+                                                                                                                                                                                                                                            
+                SELECT 'Error: paciente_id y preferencia_id son obligatorios para desactivar.' AS Mensaje, 400 AS Codigo;
+                                                                                                                                    
+                RETURN;
+                                                                                                                                                                                                                                      
+            END
+                                                                                                                                                                                                                                              
+            
+                                                                                                                                                                                                                                                 
+            IF NOT EXISTS (SELECT 1 FROM dbo.paciente_preferencia WHERE paciente_id = @paciente_id AND preferencia_id = @preferencia_id AND estado = 1)
+                                                                                                      
+            BEGIN
+                                                                                                                                                                                                                                            
+                SELECT 'Advertencia: La preferencia no existe o ya está inactiva.' AS Mensaje, 404 AS Codigo;
+                                                                                                                                                
+                RETURN;
+                                                                                                                                                                                                                                      
+            END
+                                                                                                                                                                                                                                              
+
+                                                                                                                                                                                                                                                             
+            UPDATE dbo.paciente_preferencia
+            SET estado = 0
+                                                                                                                                                                                      
+            WHERE paciente_id = @paciente_id AND preferencia_id = @preferencia_id;
+                                                                                                                                                                           
+
+                                                                                                                                                                                                                                                             
+            SELECT 'Preferencia desactivada (eliminación lógica) correctamente.' AS Mensaje, 204 AS Codigo;
+                                                                                                                                                  
+        END
+                                                                                                                                                                                                                                                  
+        
+                                                                                                                                                                                                                                                     
+    END TRY
+                                                                                                                                                                                                                                                  
+    BEGIN CATCH
+                                                                                                                                                                                                                                              
+        SELECT 'Error interno: ' + ERROR_MESSAGE() AS Mensaje, 500 AS Codigo;
+                                                                                                                                                                                
+    END CATCH
+                                                                                                                                                                                                                                                
+END
+                                                                                                                                                                                                                                                          
