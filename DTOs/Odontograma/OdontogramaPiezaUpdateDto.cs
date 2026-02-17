@@ -17,3 +17,10 @@ public sealed class OdontogramaPiezaUpdateDto
 
     public List<TratamientoSugeridoCreateDto> TratamientosSugeridos { get; set; } = new();
 }
+
+public sealed class TratamientoSugeridoCreateDto
+{
+    public int TratamientoCatalogoId { get; set; }
+    public int Prioridad { get; set; }
+    public string? Notas { get; set; }
+}

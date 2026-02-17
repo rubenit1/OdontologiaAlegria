@@ -33,22 +33,6 @@ public sealed class OdontogramaController : ControllerBase
         return Ok(reporte);
     }
 
-    // POST /api/odontograma/sugerencias
-    [HttpPost("sugerencias")]
-    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(IEnumerable<SugerenciaTratamientoDto>))]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<ActionResult<IEnumerable<SugerenciaTratamientoDto>>> PostSugerencias(
-        ObtenerSugerenciasRequestDto request)
-    {
-        if (!ModelState.IsValid)
-        {
-            return BadRequest(ModelState);
-        }
-
-        var sugerencias = await _repo.ObtenerSugerenciasAsync(request);
-
-        return Ok(sugerencias);
-    }
 
     // POST /api/odontograma/pieza
     [HttpPost("pieza")]

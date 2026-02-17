@@ -155,8 +155,7 @@ public sealed class ExploracionClinicaRepo
         if (exploracion is null) return null;
 
         var odontograma = (await multi.ReadAsync<DTOs.Odontograma.OdontogramaDto>()).ToList();
-        var superficies = (await multi.ReadAsync<OdontogramaSuperficieResult>()).ToList();
-        var infecciones = (await multi.ReadAsync<OdontogramaInfeccionResult>()).ToList();
+        var hallazgos = (await multi.ReadAsync<OdontogramaHallazgoResult>()).ToList();
         var tratamientos = (await multi.ReadAsync<OdontogramaTratamientoResult>()).ToList();
         var radiografias = (await multi.ReadAsync<DTOs.Radiografia.RadiografiaDto>()).ToList();
 
@@ -164,8 +163,7 @@ public sealed class ExploracionClinicaRepo
         {
             Exploracion = exploracion,
             Odontograma = odontograma,
-            Superficies = superficies,
-            Infecciones = infecciones,
+            Hallazgos = hallazgos,
             Tratamientos = tratamientos,
             Radiografias = radiografias
         };
@@ -244,37 +242,31 @@ public sealed class ExploracionClinicaRepo
     {
         public ExploracionClinicaDto Exploracion { get; set; } = null!;
         public List<DTOs.Odontograma.OdontogramaDto> Odontograma { get; set; } = new();
-        public List<OdontogramaSuperficieResult> Superficies { get; set; } = new();
-        public List<OdontogramaInfeccionResult> Infecciones { get; set; } = new();
+        public List<OdontogramaHallazgoResult> Hallazgos { get; set; } = new();
         public List<OdontogramaTratamientoResult> Tratamientos { get; set; } = new();
         public List<DTOs.Radiografia.RadiografiaDto> Radiografias { get; set; } = new();
     }
 
-    public sealed class OdontogramaSuperficieResult
+    public sealed class OdontogramaHallazgoResult
     {
+        public int HallazgoRelacionId { get; set; }
         public int OdontogramaId { get; set; }
-        public int SuperficieDentalId { get; set; }
-        public string SuperficieNombre { get; set; } = string.Empty;
         public int PiezaDentalId { get; set; }
-    }
-
-    public sealed class OdontogramaInfeccionResult
-    {
-        public int OdontogramaId { get; set; }
-        public int TipoInfeccionId { get; set; }
-        public string TipoInfeccionNombre { get; set; } = string.Empty;
-        public int PiezaDentalId { get; set; }
+        public int HallazgoId { get; set; }
+        public string HallazgoNombre { get; set; } = string.Empty;
+        public string? Categoria { get; set; }
+        public int? SuperficieId { get; set; }
+        public string? SuperficieNombre { get; set; }
     }
 
     public sealed class OdontogramaTratamientoResult
     {
-        public int Id { get; set; }
+        public int TratamientoSugeridoId { get; set; }
         public int OdontogramaId { get; set; }
+        public int PiezaDentalId { get; set; }
         public int TratamientoCatalogoId { get; set; }
         public string TratamientoNombre { get; set; } = string.Empty;
-        public string? TratamientoDescripcion { get; set; }
         public int Prioridad { get; set; }
         public string? Notas { get; set; }
-        public int PiezaDentalId { get; set; }
     }
 }
