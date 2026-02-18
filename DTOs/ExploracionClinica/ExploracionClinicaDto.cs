@@ -41,6 +41,7 @@ public sealed class ExploracionClinicaDto
     public string? EstudiosComplementarios { get; set; }
 
     public int CreadoPorUsuarioId { get; set; }
+    public string CreadoPorUsuarioNombre { get; set; } = string.Empty;
     public DateTime FechaCreacion { get; set; }
     public bool Estado { get; set; }
 }
