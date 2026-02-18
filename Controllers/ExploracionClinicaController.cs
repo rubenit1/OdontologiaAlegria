@@ -147,20 +147,33 @@ namespace Api.Controllers
         [HttpPost("init/{citaId:int}")]
         public async Task<ActionResult> InitFromCita(int citaId)
         {
-            var userId = GetUserIdFromToken();
-            if (userId is null)
+            try
             {
-                return Unauthorized(new { Mensaje = "Token de usuario inválido." });
+                var userId = GetUserIdFromToken();
+                if (userId is null)
+                {
+                    return Unauthorized(new { Mensaje = "Token de usuario inválido." });
+                }
+
+                var (tipo, exploracionId) = await _repo.InicializarDesdeCitaAsync(citaId, userId.Value);
+
+                if (tipo == "ERROR")
+                {
+                    return BadRequest(new { Mensaje = "No se pudo inicializar la exploración. La base de datos no devolvió un resultado válido." });
+                }
+
+                return Ok(new { Tipo = tipo, ExploracionId = exploracionId });
             }
-
-            var (tipo, exploracionId) = await _repo.InicializarDesdeCitaAsync(citaId, userId.Value);
-
-            if (tipo == "ERROR")
+            catch (Exception ex)
             {
-                return BadRequest(new { Mensaje = "Error al inicializar la exploración." });
+                // Devolver el error exacto para debugging
+                return StatusCode(StatusCodes.Status500InternalServerError, new 
+                { 
+                    Mensaje = "Error crítico al inicializar exploración", 
+                    Error = ex.Message,
+                    Detalle = ex.ToString() 
+                });
             }
-
-            return Ok(new { Tipo = tipo, ExploracionId = exploracionId });
         }
 
         // ==========================
