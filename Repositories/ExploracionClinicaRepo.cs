@@ -236,7 +236,27 @@ public sealed class ExploracionClinicaRepo
         return Map(pm);
     }
 
+    // INITIALIZE FROM CITA (Snapshot del historial)
+    public async Task<(string tipo, int id)> InicializarDesdeCitaAsync(int citaId, int usuarioId)
+    {
+        using var conn = new SqlConnection(_cs);
+        var parameters = new { cita_id = citaId, usuario_id = usuarioId };
+        
+        var res = await conn.QueryFirstOrDefaultAsync<InitResult>(
+            "dbo.sp_inicializar_exploracion_desde_cita",
+            parameters,
+            commandType: CommandType.StoredProcedure);
+
+        return (res?.Tipo ?? "ERROR", res?.ExploracionId ?? 0);
+    }
+
     // Clases auxiliares para mapear resultados de QueryMultiple
+    public sealed class InitResult
+    {
+        public string Tipo { get; set; } = string.Empty;
+        public int ExploracionId { get; set; }
+    }
+
     // (Estas clases están bien definidas y son una buena práctica)
     public sealed class ExploracionCompletaResult
     {

@@ -141,6 +141,29 @@ namespace Api.Controllers
         }
 
         // ==========================
+        // POST (INIT/CLONE FROM CITA)
+        // ==========================
+        // POST /api/exploracionclinica/init/5
+        [HttpPost("init/{citaId:int}")]
+        public async Task<ActionResult> InitFromCita(int citaId)
+        {
+            var userId = GetUserIdFromToken();
+            if (userId is null)
+            {
+                return Unauthorized(new { Mensaje = "Token de usuario inválido." });
+            }
+
+            var (tipo, exploracionId) = await _repo.InicializarDesdeCitaAsync(citaId, userId.Value);
+
+            if (tipo == "ERROR")
+            {
+                return BadRequest(new { Mensaje = "Error al inicializar la exploración." });
+            }
+
+            return Ok(new { Tipo = tipo, ExploracionId = exploracionId });
+        }
+
+        // ==========================
         // PUT (UPDATE)
         // ==========================
         // PUT /api/exploracionclinica/5
