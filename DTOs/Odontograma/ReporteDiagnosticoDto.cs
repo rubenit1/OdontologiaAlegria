@@ -18,4 +18,5 @@ public sealed class ReporteDiagnosticoDto
 
     public string? TratamientosSugeridos { get; set; }
     public string? Observaciones { get; set; }
+    public string? LeyendaInterconsulta { get; set; }
 }
