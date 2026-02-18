@@ -100,7 +100,7 @@ public sealed class PacienteRepo
     {
         using var conn = new SqlConnection(_cs);
         // PARÁMETROS ESPECÍFICOS: Se necesita la opción y el ID
-        var parameters = new { opcion = "I", id };
+        var parameters = new { opcion = "R", id };
 
         return await conn.QueryFirstOrDefaultAsync<PacienteDto>(
             SP,
