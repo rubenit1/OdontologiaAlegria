@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using DTOs.ExploracionClinica;
+using Services;
 
 namespace Api.Controllers
 {
@@ -13,10 +14,12 @@ namespace Api.Controllers
     public sealed class ExploracionClinicaController : ControllerBase
     {
         private readonly ExploracionClinicaRepo _repo;
+        private readonly IBlobStorageService _blobService;
 
-        public ExploracionClinicaController(ExploracionClinicaRepo repo)
+        public ExploracionClinicaController(ExploracionClinicaRepo repo, IBlobStorageService blobService)
         {
             _repo = repo;
+            _blobService = blobService;
         }
 
         // ==========================
@@ -64,6 +67,24 @@ namespace Api.Controllers
             if (result is null)
             {
                 return NotFound(new { Mensaje = "Exploración clínica no encontrada." });
+            }
+
+            // Generar URLs temporales (SAS Token) para las imágenes
+            foreach (var radio in result.Radiografias)
+            {
+                if (!string.IsNullOrWhiteSpace(radio.BlobName))
+                {
+                    try
+                    {
+                        radio.ArchivoUrl = await _blobService.ObtenerUrlTemporalAsync(radio.BlobName);
+                    }
+                    catch (Exception)
+                    {
+                        // Si falla (ej. archivo no encontrado en Blob), dejamos la URL en nulo o vacío
+                        // para que el front muestre un placeholder o error controlado
+                        radio.ArchivoUrl = null;
+                    }
+                }
             }
 
             return Ok(result);
