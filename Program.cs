@@ -22,6 +22,10 @@ builder.Services.AddCors(options =>
     options.AddPolicy("AllowAngular", policy =>
         policy.WithOrigins(
             "http://localhost:4200",
+            "http://192.168.1.16",
+            "http://192.168.1.16:4200",
+            "http://192.168.1.49",
+            "http://192.168.1.49:4200",
             "https://clinicasalegria.vercel.app"
         )
         .AllowAnyHeader()
@@ -147,6 +151,7 @@ builder.Services.AddScoped<OdontogramaRepo>();
 builder.Services.AddScoped<RadiografiaRepo>();
 builder.Services.AddScoped<CatalogoOdontologicoRepo>();
 builder.Services.AddScoped<IBlobStorageService, BlobStorageService>();
+builder.Services.AddHttpClient<IGeminiService, GeminiService>();
 
 // ====================== CONFIGURAR LÍMITE DE ARCHIVOS (10 MB) ======================
 
@@ -170,7 +175,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-app.UseHttpsRedirection();
+// app.UseHttpsRedirection();
 app.UseCors("AllowAngular");
 app.UseAuthentication();
 app.UseAuthorization();

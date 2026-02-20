@@ -25,20 +25,9 @@ public sealed class RadiografiaController : ControllerBase
     {
         var radiografias = await _repo.ListarPorExploracionAsync(exploracionId);
         
-        // Generar URLs temporales para cada radiografía
         foreach (var radio in radiografias)
         {
-            if (!string.IsNullOrWhiteSpace(radio.BlobName))
-            {
-                try
-                {
-                    radio.ArchivoUrl = await _blobService.ObtenerUrlTemporalAsync(radio.BlobName);
-                }
-                catch
-                {
-                    radio.ArchivoUrl = null; // Si el blob no existe, no romper
-                }
-            }
+            radio.ArchivoUrl = $"/api/radiografias/view/{radio.Id}";
         }
         
         return Ok(radiografias);
@@ -57,20 +46,27 @@ public sealed class RadiografiaController : ControllerBase
             return NotFound($"Radiografía con ID {id} no encontrada.");
         }
 
-        // Generar URL temporal si tiene blob
-        if (!string.IsNullOrWhiteSpace(radiografia.BlobName))
-        {
-            try
-            {
-                radiografia.ArchivoUrl = await _blobService.ObtenerUrlTemporalAsync(radiografia.BlobName);
-            }
-            catch
-            {
-                radiografia.ArchivoUrl = null;
-            }
-        }
-
+        radiografia.ArchivoUrl = $"/api/radiografias/view/{radiografia.Id}";
         return Ok(radiografia);
+    }
+
+    [HttpGet("view/{id:int}")]
+    [AllowAnonymous]
+    public async Task<IActionResult> ViewFile(int id)
+    {
+        var radiografia = await _repo.ObtenerAsync(id);
+        if (radiografia == null || string.IsNullOrWhiteSpace(radiografia.BlobName))
+            return NotFound();
+
+        try
+        {
+            var (stream, contentType) = await _blobService.DescargarRadiografiaAsync(radiografia.BlobName);
+            return File(stream, contentType);
+        }
+        catch (Exception)
+        {
+            return NotFound();
+        }
     }
 
     // POST /api/radiografias (con archivo)
@@ -85,13 +81,11 @@ public sealed class RadiografiaController : ControllerBase
             return BadRequest(ModelState);
         }
 
-        // Validar categoría
         if (dto.Categoria != "Maxilar" && dto.Categoria != "Mandibula")
         {
             return BadRequest(new { Mensaje = "Categoría inválida. Valores permitidos: 'Maxilar' o 'Mandibula'" });
         }
 
-        // Extraer usuario del JWT
         var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         if (!int.TryParse(userIdClaim, out var usuarioId))
         {
@@ -100,14 +94,12 @@ public sealed class RadiografiaController : ControllerBase
 
         try
         {
-            // Subir archivo a Azure Blob Storage
             var blobName = await _blobService.SubirRadiografiaAsync(
                 dto.Archivo, 
                 dto.ExploracionId, 
                 dto.Categoria
             );
 
-            // Guardar registro en BD
             var (ok, mensaje, idOrCodigo) = await _repo.CrearAsync(
                 dto.ExploracionId,
                 dto.Categoria,
@@ -120,17 +112,13 @@ public sealed class RadiografiaController : ControllerBase
             if (ok && idOrCodigo.HasValue)
             {
                 var nuevaRadiografia = await _repo.ObtenerAsync(idOrCodigo.Value);
-                
-                // Generar URL temporal
-                if (nuevaRadiografia is not null && !string.IsNullOrWhiteSpace(nuevaRadiografia.BlobName))
+                if (nuevaRadiografia != null)
                 {
-                    nuevaRadiografia.ArchivoUrl = await _blobService.ObtenerUrlTemporalAsync(nuevaRadiografia.BlobName);
+                    nuevaRadiografia.ArchivoUrl = $"/api/radiografias/view/{nuevaRadiografia.Id}";
                 }
-                
                 return CreatedAtAction(nameof(Get), new { id = idOrCodigo.Value }, nuevaRadiografia);
             }
 
-            // Si falla, eliminar el blob subido
             await _blobService.EliminarRadiografiaAsync(blobName);
 
             if (idOrCodigo.HasValue && idOrCodigo.Value >= 400)
@@ -150,7 +138,6 @@ public sealed class RadiografiaController : ControllerBase
         }
     }
 
-    // PUT /api/radiografias/{id} (solo metadatos)
     [HttpPut("{id:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -162,7 +149,6 @@ public sealed class RadiografiaController : ControllerBase
             return BadRequest(ModelState);
         }
 
-        // Validar categoría si viene
         if (!string.IsNullOrWhiteSpace(dto.Categoria) && 
             dto.Categoria != "Maxilar" && dto.Categoria != "Mandibula")
         {
@@ -171,10 +157,7 @@ public sealed class RadiografiaController : ControllerBase
 
         var (ok, mensaje, codigo) = await _repo.ActualizarAsync(id, dto);
 
-        if (ok)
-        {
-            return NoContent();
-        }
+        if (ok) return NoContent();
 
         if (codigo == StatusCodes.Status404NotFound)
         {
@@ -184,38 +167,29 @@ public sealed class RadiografiaController : ControllerBase
         return StatusCode(codigo ?? StatusCodes.Status400BadRequest, new { Mensaje = mensaje });
     }
 
-    // DELETE /api/radiografias/{id}
     [HttpDelete("{id:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult> Delete(int id)
     {
-        // Obtener radiografía antes de eliminar (para eliminar blob)
         var radiografia = await _repo.ObtenerAsync(id);
-        
         if (radiografia is null)
         {
             return NotFound(new { Mensaje = "Radiografía no encontrada." });
         }
 
-        // Desactivar en BD
         var (ok, mensaje, codigo) = await _repo.DesactivarAsync(id);
 
         if (ok)
         {
-            // Eliminar blob de Azure Storage
             if (!string.IsNullOrWhiteSpace(radiografia.BlobName))
             {
                 try
                 {
                     await _blobService.EliminarRadiografiaAsync(radiografia.BlobName);
                 }
-                catch
-                {
-                    // Log error pero no fallar - la BD ya está actualizada
-                }
+                catch { }
             }
-
             return NoContent();
         }
 

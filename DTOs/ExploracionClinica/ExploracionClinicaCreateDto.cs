@@ -17,15 +17,15 @@ public sealed class ExploracionClinicaCreateDto
     public int? TipoMordidaId { get; set; }
 
     // Observaciones tejidos
-    public string? TejidosBlandosHallazgo { get; set; }
+    public bool TejidosBlandosHallazgo { get; set; }
     public string? TejidosBlandosObs { get; set; }
-    public string? EnciasHallazgo { get; set; }
+    public bool EnciasHallazgo { get; set; }
     public string? EnciasObs { get; set; }
-    public string? LenguaHallazgo { get; set; }
+    public bool LenguaHallazgo { get; set; }
     public string? LenguaObs { get; set; }
-    public string? PaladarHallazgo { get; set; }
+    public bool PaladarHallazgo { get; set; }
     public string? PaladarObs { get; set; }
-    public string? PisoBocaHallazgo { get; set; }
+    public bool PisoBocaHallazgo { get; set; }
     public string? PisoBocaObs { get; set; }
 
     // Clasificación

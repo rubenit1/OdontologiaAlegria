@@ -8,6 +8,7 @@ public interface IBlobStorageService
 {
     Task<string> SubirRadiografiaAsync(IFormFile archivo, int exploracionId, string categoria);
     Task<string> ObtenerUrlTemporalAsync(string blobName);
+    Task<(Stream Content, string ContentType)> DescargarRadiografiaAsync(string blobName);
     Task EliminarRadiografiaAsync(string blobName);
 }
 
@@ -93,6 +94,15 @@ public sealed class BlobStorageService : IBlobStorageService
 
         var sasToken = blobClient.GenerateSasUri(sasBuilder);
         return sasToken.ToString();
+    }
+
+    public async Task<(Stream Content, string ContentType)> DescargarRadiografiaAsync(string blobName)
+    {
+        var containerClient = _blobServiceClient.GetBlobContainerClient(_containerName);
+        var blobClient = containerClient.GetBlobClient(blobName);
+
+        var response = await blobClient.DownloadStreamingAsync();
+        return (response.Value.Content, response.Value.Details.ContentType);
     }
 
     public async Task EliminarRadiografiaAsync(string blobName)

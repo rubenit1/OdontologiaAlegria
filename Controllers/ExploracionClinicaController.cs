@@ -69,22 +69,10 @@ namespace Api.Controllers
                 return NotFound(new { Mensaje = "Exploración clínica no encontrada." });
             }
 
-            // Generar URLs temporales (SAS Token) para las imágenes
+            // Asignar URLs de proxy para visualización segura sin CORS
             foreach (var radio in result.Radiografias)
             {
-                if (!string.IsNullOrWhiteSpace(radio.BlobName))
-                {
-                    try
-                    {
-                        radio.ArchivoUrl = await _blobService.ObtenerUrlTemporalAsync(radio.BlobName);
-                    }
-                    catch (Exception)
-                    {
-                        // Si falla (ej. archivo no encontrado en Blob), dejamos la URL en nulo o vacío
-                        // para que el front muestre un placeholder o error controlado
-                        radio.ArchivoUrl = null;
-                    }
-                }
+                radio.ArchivoUrl = $"/api/radiografias/view/{radio.Id}";
             }
 
             return Ok(result);
