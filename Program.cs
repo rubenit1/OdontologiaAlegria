@@ -150,6 +150,7 @@ builder.Services.AddScoped<ExploracionClinicaRepo>();
 builder.Services.AddScoped<OdontogramaRepo>();
 builder.Services.AddScoped<RadiografiaRepo>();
 builder.Services.AddScoped<CatalogoOdontologicoRepo>();
+builder.Services.AddScoped<MarketingRepo>();
 builder.Services.AddScoped<IBlobStorageService, BlobStorageService>();
 builder.Services.AddHttpClient<IGeminiService, GeminiService>();
 
