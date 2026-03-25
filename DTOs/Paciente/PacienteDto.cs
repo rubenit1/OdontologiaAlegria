@@ -1,4 +1,4 @@
-﻿namespace DTOs.Paciente;
+namespace DTOs.Paciente;
 public sealed class PacienteDto
 {
     public int Id { get; set; }
@@ -39,4 +39,5 @@ public sealed class PacienteDto
     public int? DebugReferidoEncontrado { get; set; }
     public int? SedeId { get; set; }
     public string? SedeNombre { get; set; }      // Opcion R - I
+    public bool TieneHijos { get; set; }
 }

@@ -1,4 +1,4 @@
-﻿using System.Data;
+using System.Data;
 using Dapper;
 using Microsoft.Data.SqlClient;
 using DTOs.Paciente;
@@ -64,7 +64,8 @@ public sealed class PacienteRepo
             tiktok = dto.Tiktok,
             facebook = dto.Facebook,
             Nombre2 = dto.SegundoNombre,
-            Apellido2 = dto.SegundoApellido
+            Apellido2 = dto.SegundoApellido,
+            tiene_hijos = dto.TieneHijos
         };
 
         // 3. LLAMADA FLEXIBLE: Usamos CrearFlexible para manejar el resultado de 3 columnas
@@ -137,7 +138,8 @@ public sealed class PacienteRepo
             tiktok = dto.Tiktok,
             facebook = dto.Facebook,
             Nombre2 = dto.SegundoNombre,
-            Apellido2 = dto.SegundoApellido
+            Apellido2 = dto.SegundoApellido,
+            tiene_hijos = dto.TieneHijos
         };
 
         var pm = await conn.QueryFirstOrDefaultAsync<ProcMsg>(

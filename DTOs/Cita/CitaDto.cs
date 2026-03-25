@@ -20,5 +20,7 @@ namespace DTOs.Cita
         public string? Estado_Cita { get; set; }
         public string? Notas { get; set; }
         public string? Gcal_Event_Id { get; set; }
+        public string? Estado_Seguimiento { get; set; }
+        public string? Notas_Seguimiento { get; set; }
     }
 }

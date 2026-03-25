@@ -1,4 +1,4 @@
-﻿using System.Data;
+using System.Data;
 using Dapper;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
@@ -78,17 +78,14 @@ public sealed class CatalogoRepo
     public async Task<(bool ok, string mensaje, int? codigo, int? id)> CrearTratamientoAsync(TratamientoCreateDto dto)
     {
         using var conn = new SqlConnection(_cs);
-        var p = new
-        {
-            opcion = "C",
-            categoria_id = dto.CategoriaId,
-            nombre = dto.Nombre,
-            descripcion = dto.Descripcion,
-            precio_1 = dto.Precio1,
-            precio_2 = dto.Precio2,
-            precio_3 = dto.Precio3,
-            usuario_id = dto.UsuarioId
-        };
+        var p = new DynamicParameters();
+        p.Add("opcion", "C");
+        p.Add("categoria_id", dto.CategoriaId);
+        p.Add("nombre", dto.Nombre);
+        p.Add("descripcion", dto.Descripcion);
+        p.Add("precio", dto.Precio);
+        p.Add("usuario_id", dto.UsuarioId);
+
         var pm = await conn.QueryFirstOrDefaultAsync<CrearFlexible>(SP_TRAT, p, commandType: CommandType.StoredProcedure);
         return MapCrear(pm);
     }
@@ -96,18 +93,15 @@ public sealed class CatalogoRepo
     public async Task<(bool ok, string mensaje, int? codigo)> ActualizarTratamientoAsync(int id, TratamientoUpdateDto dto)
     {
         using var conn = new SqlConnection(_cs);
-        var p = new
-        {
-            opcion = "U",
-            id,
-            categoria_id = dto.CategoriaId,
-            nombre = dto.Nombre,
-            descripcion = dto.Descripcion,
-            precio_1 = dto.Precio1,
-            precio_2 = dto.Precio2,
-            precio_3 = dto.Precio3,
-            usuario_id = dto.UsuarioId
-        };
+        var p = new DynamicParameters();
+        p.Add("opcion", "U");
+        p.Add("id", id);
+        p.Add("categoria_id", dto.CategoriaId);
+        p.Add("nombre", dto.Nombre);
+        p.Add("descripcion", dto.Descripcion);
+        p.Add("precio", dto.Precio);
+        p.Add("usuario_id", dto.UsuarioId);
+
         var pm = await conn.QueryFirstOrDefaultAsync<ProcMsg>(SP_TRAT, p, commandType: CommandType.StoredProcedure);
         return Map(pm);
     }

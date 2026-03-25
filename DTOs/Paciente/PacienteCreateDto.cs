@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace DTOs.Paciente;
 public sealed class PacienteCreateDto
@@ -27,4 +27,5 @@ public sealed class PacienteCreateDto
     public int OrigenId { get; set; }
     public int? ReferidoPorPacienteId { get; set; }
     public int SedeId { get; set; }
+    public bool TieneHijos { get; set; }
 }

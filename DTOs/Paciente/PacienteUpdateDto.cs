@@ -1,4 +1,4 @@
-﻿public sealed class PacienteUpdateDto
+public sealed class PacienteUpdateDto
 {
     public string Nombre { get; set; }
     public string? SegundoNombre { get; set; }
@@ -25,4 +25,5 @@
     public int OrigenId { get; set; }         
     public int? ReferidoPorPacienteId { get; set; } 
     public int SedeId { get; set; }             
+    public bool TieneHijos { get; set; }
 }
