@@ -367,4 +367,5 @@ FodyWeavers.xsd
 basedatos.txt
 
 #others
-exploracion_clinica_y_odontogramas.pdfappsettings.Development.json
+exploracion_clinica_y_odontogramas.pdf
+appsettings.Development.json
