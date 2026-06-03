@@ -12,6 +12,8 @@ using System.Data;
 using System.Text;
 using System.Threading.RateLimiting;
 
+QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // ====================== CONFIGURACIÓN DE CORREO ======================
@@ -192,6 +194,8 @@ builder.Services.AddScoped<RefreshTokenRepo>();
 builder.Services.AddHttpClient<IGeminiService, GeminiService>();
 builder.Services.AddScoped<RecordatorioRepo>();
 builder.Services.AddHostedService<RecordatorioBackgroundService>();
+builder.Services.AddScoped<RecetaRepo>();
+builder.Services.AddSingleton<RecetaPdfService>();
 
 // ====================== CONFIGURAR LÍMITE DE ARCHIVOS (10 MB) ======================
 
