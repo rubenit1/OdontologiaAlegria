@@ -190,6 +190,8 @@ builder.Services.AddScoped<MarketingRepo>();
 builder.Services.AddScoped<IBlobStorageService, BlobStorageService>();
 builder.Services.AddScoped<RefreshTokenRepo>();
 builder.Services.AddHttpClient<IGeminiService, GeminiService>();
+builder.Services.AddScoped<RecordatorioRepo>();
+builder.Services.AddHostedService<RecordatorioBackgroundService>();
 
 // ====================== CONFIGURAR LÍMITE DE ARCHIVOS (10 MB) ======================
 
