@@ -13,21 +13,11 @@ namespace AppOdontologia.Controllers
     {
         private readonly JwtService _jwtService;
         private readonly IConfiguration _cfg;
-        private readonly List<Usuario> _usuarios;
 
         public AuthController(JwtService jwtService, IConfiguration cfg)
         {
             _jwtService = jwtService;
             _cfg = cfg;
-
-            // Hash BCrypt leído desde configuración — nunca credenciales en texto plano en código fuente
-            var adminHash = cfg["Auth:AdminPasswordHash"];
-            _usuarios = string.IsNullOrEmpty(adminHash)
-                ? new List<Usuario>()
-                : new List<Usuario>
-                {
-                    new Usuario { Id = 1, UsuarioNombre = "Usuario1", Password = adminHash, Rol = "Administrador" }
-                };
         }
 
         [HttpPost("login")]
@@ -36,43 +26,29 @@ namespace AppOdontologia.Controllers
             if (request is null || string.IsNullOrWhiteSpace(request.UsuarioNombre) || string.IsNullOrWhiteSpace(request.Password))
                 return BadRequest("Solicitud inválida.");
 
-            // 1) Intento con la lista en memoria — comparación con BCrypt
-            var usuario = _usuarios.SingleOrDefault(u =>
-                u.UsuarioNombre.Equals(request.UsuarioNombre, StringComparison.OrdinalIgnoreCase)
-                && BCrypt.Net.BCrypt.Verify(request.Password, u.Password));
-
-            // 2) Si no está en memoria, consultamos la BD mediante el SP
-            if (usuario is null)
+            try
             {
-                try
-                {
-                    var cs = _cfg.GetConnectionString("DefaultConnection");
-                    using var con = new SqlConnection(cs);
+                var cs = _cfg.GetConnectionString("DefaultConnection");
+                using var con = new SqlConnection(cs);
 
-                    usuario = await con.QuerySingleOrDefaultAsync<Usuario>(
-                        "dbo.sp_auth_login",
-                        new
-                        {
-                            UsuarioNombre = request.UsuarioNombre,
-                            Password = request.Password
-                        },
-                        commandType: CommandType.StoredProcedure
-                    );
-                }
-                catch
-                {
-                    return StatusCode(StatusCodes.Status500InternalServerError, "Error interno.");
-                }
-            }
+                // El SP devuelve el usuario por nombre/email (sin comparar password en SQL)
+                var usuario = await con.QuerySingleOrDefaultAsync<Usuario>(
+                    "dbo.sp_auth_login",
+                    new { UsuarioNombre = request.UsuarioNombre },
+                    commandType: CommandType.StoredProcedure
+                );
 
-            // 3) Generar token si hay usuario
-            if (usuario != null)
-            {
+                // Verificación BCrypt en C# — el SP solo filtra por nombre/estado
+                if (usuario is null || !BCrypt.Net.BCrypt.Verify(request.Password, usuario.Password))
+                    return Unauthorized("Credenciales inválidas");
+
                 var token = _jwtService.GenerarToken(usuario);
                 return Ok(new { Token = token });
             }
-
-            return Unauthorized("Credenciales inválidas");
+            catch
+            {
+                return StatusCode(StatusCodes.Status500InternalServerError, "Error interno.");
+            }
         }
     }
 }

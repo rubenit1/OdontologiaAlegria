@@ -369,3 +369,4 @@ basedatos.txt
 #others
 exploracion_clinica_y_odontogramas.pdf
 appsettings.Development.json
+Migrations/010_BCrypt_Passwords_Migration.sql
