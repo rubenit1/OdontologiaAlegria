@@ -1,5 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using DTOs.Marketing;
+using Repositories;
+using Services;
 
 namespace Controllers;
 
@@ -8,10 +11,16 @@ namespace Controllers;
 public sealed class MarketingController : ControllerBase
 {
     private readonly MarketingRepo _repo;
+    private readonly MailService _mailService;
+    private readonly IBlobStorageService _blobService;
+    private readonly ILogger<MarketingController> _logger;
 
-    public MarketingController(MarketingRepo repo)
+    public MarketingController(MarketingRepo repo, MailService mailService, IBlobStorageService blobService, ILogger<MarketingController> logger)
     {
-        _repo = repo;
+        _repo        = repo;
+        _mailService = mailService;
+        _blobService = blobService;
+        _logger      = logger;
     }
 
     [HttpGet("audiencia")]
@@ -24,10 +33,54 @@ public sealed class MarketingController : ControllerBase
     }
 
     [HttpPost("enviar")]
-    public IActionResult EnviarCampana([FromBody] dynamic request)
+    public async Task<IActionResult> EnviarCampana([FromBody] MarketingEnvioDto request)
     {
-        // Por el momento simulamos el éxito.
-        // Aquí se implementaría la lógica de encolamiento background.
-        return Ok(new { success = true, mensaje = "Campaña encolada para envío en segundo plano corporativo." });
+        if (request == null) return BadRequest("Cuerpo de solicitud vacío.");
+        if (request.Pacientes == null || request.Pacientes.Count == 0 || string.IsNullOrEmpty(request.Mensaje))
+            return BadRequest(new { mensaje = "Datos incompletos para lanzar campaña.", pacientes = request.Pacientes?.Count });
+
+        // Obtener correos y nombres reales de la BD para esos IDs
+        var audienciaReal = await _repo.GetAudienciaInfoByIdsAsync(request.Pacientes);
+        
+        string subject = $"Boletín Especial: {request.Tipo.Replace("_", " ")} - Clínicas Alegría";
+        var pacientesLista = audienciaReal.ToList();
+        var mailServiceRef = _mailService;
+        var loggerRef      = _logger;
+
+        _ = Task.Run(async () =>
+        {
+            foreach (var p in pacientesLista)
+            {
+                if (string.IsNullOrEmpty(p.Email)) continue;
+                try
+                {
+                    await mailServiceRef.SendMarketingEmailAsync(p.Email, p.NombreCompleto, subject, request.Mensaje, request.BannerUrl, p.Edad, p.Genero, p.EstadoCivil);
+                    loggerRef.LogInformation("Marketing email enviado a {Email}", p.Email);
+                }
+                catch (Exception ex)
+                {
+                    loggerRef.LogError(ex, "Error enviando marketing email a {Email}", p.Email);
+                }
+            }
+        });
+
+        return Ok(new { success = true, mensaje = $"Campaña '{request.Tipo}' procesándose para {request.Pacientes.Count} pacientes en segundo plano." });
+    }
+
+
+    [Authorize]
+    [HttpPost("banner")]
+    [RequestSizeLimit(5 * 1024 * 1024)]
+    public async Task<IActionResult> SubirBanner(IFormFile archivo)
+    {
+        try
+        {
+            var url = await _blobService.SubirBannerMarketingAsync(archivo);
+            return Ok(new { url });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
     }
 }

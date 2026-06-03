@@ -8,5 +8,6 @@ public sealed class MarketingAudienciaDto
     public string Email { get; set; } = string.Empty;
     public int Edad { get; set; }
     public string Genero { get; set; } = string.Empty;
+    public string EstadoCivil { get; set; } = string.Empty;
     public bool TieneHijos { get; set; }
 }

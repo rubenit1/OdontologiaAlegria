@@ -10,6 +10,7 @@ public interface IBlobStorageService
     Task<string> ObtenerUrlTemporalAsync(string blobName);
     Task<(Stream Content, string ContentType)> DescargarRadiografiaAsync(string blobName);
     Task EliminarRadiografiaAsync(string blobName);
+    Task<string> SubirBannerMarketingAsync(IFormFile archivo);
 }
 
 public sealed class BlobStorageService : IBlobStorageService
@@ -114,5 +115,77 @@ public sealed class BlobStorageService : IBlobStorageService
         var blobClient = containerClient.GetBlobClient(blobName);
 
         await blobClient.DeleteIfExistsAsync();
+    }
+
+    // Magic bytes de tipos de imagen permitidos (sin SVG — riesgo XSS)
+    private static readonly (byte[] Magic, int Offset, string Mime, string Ext)[] _allowedTypes =
+    [
+        (new byte[] { 0xFF, 0xD8, 0xFF },                               0, "image/jpeg", ".jpg"),
+        (new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }, 0, "image/png",  ".png"),
+        (new byte[] { 0x47, 0x49, 0x46, 0x38 },                         0, "image/gif",  ".gif"),
+        (new byte[] { 0x52, 0x49, 0x46, 0x46 },                         0, "image/webp", ".webp"), // RIFF header; WEBP at offset 8 validated below
+    ];
+
+    public async Task<string> SubirBannerMarketingAsync(IFormFile archivo)
+    {
+        const string bannerContainer = "marketing-banners";
+        const long maxSize = 5 * 1024 * 1024; // 5 MB
+
+        if (archivo is null || archivo.Length == 0)
+            throw new ArgumentException("El archivo está vacío.");
+
+        if (archivo.Length > maxSize)
+            throw new ArgumentException("El banner no puede superar 5 MB.");
+
+        // Leer encabezado para validar magic bytes
+        var header = new byte[12];
+        using (var peek = archivo.OpenReadStream())
+            await peek.ReadAsync(header);
+
+        string? detectedMime = null;
+        string? detectedExt  = null;
+
+        foreach (var (magic, offset, mime, ext) in _allowedTypes)
+        {
+            if (header.Skip(offset).Take(magic.Length).SequenceEqual(magic))
+            {
+                // Para WebP verificar que bytes 8-11 sean "WEBP"
+                if (mime == "image/webp")
+                {
+                    var webpMark = new byte[] { 0x57, 0x45, 0x42, 0x50 };
+                    if (!header.Skip(8).Take(4).SequenceEqual(webpMark)) continue;
+                }
+                detectedMime = mime;
+                detectedExt  = ext;
+                break;
+            }
+        }
+
+        if (detectedMime is null)
+            throw new ArgumentException("Tipo de archivo no permitido. Solo se aceptan JPEG, PNG, GIF o WebP.");
+
+        // Nombre completamente aleatorio — se descarta el nombre original
+        var blobName = $"banners/{Guid.NewGuid():N}{detectedExt}";
+
+        // Contenedor privado — public access está deshabilitado a nivel de storage account
+        var containerClient = _blobServiceClient.GetBlobContainerClient(bannerContainer);
+        await containerClient.CreateIfNotExistsAsync(PublicAccessType.None);
+
+        var blobClient = containerClient.GetBlobClient(blobName);
+        using var stream = archivo.OpenReadStream();
+        await blobClient.UploadAsync(stream, new BlobHttpHeaders { ContentType = detectedMime });
+
+        // SAS de solo lectura válido 2 años — suficiente para cualquier campaña de email
+        var sas = new BlobSasBuilder
+        {
+            BlobContainerName = bannerContainer,
+            BlobName          = blobName,
+            Resource          = "b",
+            StartsOn          = DateTimeOffset.UtcNow.AddMinutes(-5),
+            ExpiresOn         = DateTimeOffset.UtcNow.AddYears(2)
+        };
+        sas.SetPermissions(BlobSasPermissions.Read);
+
+        return blobClient.GenerateSasUri(sas).ToString();
     }
 }

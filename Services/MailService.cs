@@ -1,7 +1,8 @@
-﻿using MailKit.Net.Smtp;
+using MailKit.Net.Smtp;
 using MailKit.Security;
 using Microsoft.Extensions.Options;
 using MimeKit;
+using MimeKit.Cryptography;
 using System;
 using System.Threading.Tasks;
 using Ical.Net;
@@ -153,6 +154,9 @@ public class MailService
 
         using var smtp = new SmtpClient();
         await smtp.ConnectAsync(_mailSettings.Host, _mailSettings.Port, SecureSocketOptions.StartTls);
+        // App Passwords de Gmail solo funcionan con AUTH LOGIN — desactivar todo lo demás
+        smtp.AuthenticationMechanisms.Clear();
+        smtp.AuthenticationMechanisms.Add("LOGIN");
         await smtp.AuthenticateAsync(_mailSettings.Mail, _mailSettings.Password);
         await smtp.SendAsync(message);
         await smtp.DisconnectAsync(true);
@@ -186,8 +190,106 @@ public class MailService
 
         using var smtp = new SmtpClient();
         await smtp.ConnectAsync(_mailSettings.Host, _mailSettings.Port, SecureSocketOptions.StartTls);
+        // App Passwords de Gmail solo funcionan con AUTH LOGIN — desactivar todo lo demás
+        smtp.AuthenticationMechanisms.Clear();
+        smtp.AuthenticationMechanisms.Add("LOGIN");
         await smtp.AuthenticateAsync(_mailSettings.Mail, _mailSettings.Password);
         await smtp.SendAsync(message);
         await smtp.DisconnectAsync(true);
+    }
+    public async Task SendMarketingEmailAsync(string toEmail, string patientName, string subject, string plainTextBody, string? bannerUrl = null, int edad = 0, string genero = "", string estadoCivil = "")
+    {
+        var formattedBody = plainTextBody.Replace("\n", "<br/>")
+            .Replace("[Nombre]", patientName)
+            .Replace("[Edad]", edad.ToString())
+            .Replace("[Genero]", genero)
+            .Replace("[EstadoCivil]", estadoCivil);
+
+        // Si el banner es base64, se embebe como adjunto CID para compatibilidad con todos los clientes de correo
+        bool hasBase64Banner = !string.IsNullOrEmpty(bannerUrl) && bannerUrl.StartsWith("data:image/");
+        bool hasUrlBanner    = !string.IsNullOrEmpty(bannerUrl) && !hasBase64Banner;
+
+        var bannerHtml = hasBase64Banner
+            ? "<div style='text-align:center;margin-bottom:20px;'><img src='cid:banner_img' style='max-width:100%;border-radius:10px;box-shadow:0 4px 8px rgba(0,0,0,0.1);' alt='Banner Campaña'/></div>"
+            : hasUrlBanner
+                ? $"<div style='text-align:center;margin-bottom:20px;'><img src='{bannerUrl}' style='max-width:100%;border-radius:10px;box-shadow:0 4px 8px rgba(0,0,0,0.1);' alt='Banner Campaña'/></div>"
+                : "";
+
+        var htmlBody = $@"
+            <div style='font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #eee; border-radius: 15px;'>
+                <div style='text-align: center; padding-bottom: 20px;'>
+                    <h1 style='color: #2c3e50; margin: 0;'>Clínicas Alegría</h1>
+                    <p style='color: #7f8c8d; font-size: 14px; margin-top: 5px;'>Tu sonrisa, nuestra mayor alegría</p>
+                </div>
+                {bannerHtml}
+                <div style='color: #34495e; line-height: 1.6; font-size: 16px;'>
+                    {formattedBody}
+                </div>
+                <hr style='border: 0; border-top: 1px solid #eee; margin: 30px 0;'/>
+                <div style='text-align: center; color: #bdc3c7; font-size: 12px;'>
+                    <p>&copy; {DateTime.Now.Year} Clínicas Alegría. Todos los derechos reservados.</p>
+                    <p>Si no deseas recibir más correos, puedes contactarnos directamente.</p>
+                </div>
+            </div>";
+
+        var message = new MimeMessage();
+        message.From.Add(new MailboxAddress(_mailSettings.DisplayName, _mailSettings.Mail));
+        message.To.Add(MailboxAddress.Parse(toEmail));
+        message.Subject = subject;
+
+        var htmlPart = new TextPart("html") { Text = htmlBody };
+
+        if (hasBase64Banner)
+        {
+            // Extraer mime-type y bytes del data URI
+            var comma      = bannerUrl!.IndexOf(',');
+            var meta       = bannerUrl[5..bannerUrl.IndexOf(';')]; // e.g. "image/jpeg"
+            var imgBytes   = Convert.FromBase64String(bannerUrl[(comma + 1)..]);
+            var ext        = meta.Split('/').Last(); // "jpeg" | "png" | "gif"
+
+            var imgPart = new MimePart(meta)
+            {
+                Content            = new MimeContent(new System.IO.MemoryStream(imgBytes)),
+                ContentDisposition = new ContentDisposition(ContentDisposition.Inline),
+                ContentTransferEncoding = ContentEncoding.Base64,
+                ContentId          = "banner_img",
+                FileName           = $"banner.{ext}"
+            };
+
+            var related = new MultipartRelated { htmlPart, imgPart };
+            message.Body = related;
+        }
+        else
+        {
+            message.Body = htmlPart;
+        }
+
+        // System.Net.Mail funciona con App Passwords de Gmail; MailKit falla por negociación TLS/AUTH
+        using var netSmtp = new System.Net.Mail.SmtpClient(_mailSettings.Host, _mailSettings.Port)
+        {
+            EnableSsl             = true,
+            UseDefaultCredentials = false,
+            Credentials           = new System.Net.NetworkCredential(_mailSettings.Mail, _mailSettings.Password)
+        };
+
+        if (hasBase64Banner)
+        {
+            var comma    = bannerUrl!.IndexOf(',');
+            var meta     = bannerUrl[5..bannerUrl.IndexOf(';')];
+            var imgBytes = Convert.FromBase64String(bannerUrl[(comma + 1)..]);
+
+            var netMsg = new System.Net.Mail.MailMessage(_mailSettings.Mail, toEmail, subject, "")
+                { IsBodyHtml = true };
+            var av = System.Net.Mail.AlternateView.CreateAlternateViewFromString(htmlBody, null, "text/html");
+            av.LinkedResources.Add(new System.Net.Mail.LinkedResource(
+                new System.IO.MemoryStream(imgBytes), meta) { ContentId = "banner_img" });
+            netMsg.AlternateViews.Add(av);
+            await netSmtp.SendMailAsync(netMsg);
+        }
+        else
+        {
+            await netSmtp.SendMailAsync(new System.Net.Mail.MailMessage(
+                _mailSettings.Mail, toEmail, subject, htmlBody) { IsBodyHtml = true });
+        }
     }
 }
