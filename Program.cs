@@ -1,13 +1,16 @@
+using AppOdontologia.Repositories;
 using AppOdontologia.Services;
 using MailKit;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Data.SqlClient;
 using Microsoft.IdentityModel.Tokens;
 using Repositories;
 using Services;
 using System.Data;
 using System.Text;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -15,6 +18,27 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.Configure<MailSettings>(
     builder.Configuration.GetSection("MailSettings"));
 builder.Services.AddTransient<MailService>();
+
+// ====================== RATE LIMITING ======================
+builder.Services.AddRateLimiter(options =>
+{
+    options.AddPolicy("login", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(15),
+                QueueLimit = 0
+            }
+        ));
+    options.OnRejected = async (ctx, ct) =>
+    {
+        ctx.HttpContext.Response.StatusCode = 429;
+        ctx.HttpContext.Response.ContentType = "application/json";
+        await ctx.HttpContext.Response.WriteAsync("{\"error\":\"Demasiados intentos. Intenta en 15 minutos.\"}", ct);
+    };
+});
 
 // ====================== CORS ======================
 builder.Services.AddCors(options =>
@@ -164,6 +188,7 @@ builder.Services.AddScoped<RadiografiaRepo>();
 builder.Services.AddScoped<CatalogoOdontologicoRepo>();
 builder.Services.AddScoped<MarketingRepo>();
 builder.Services.AddScoped<IBlobStorageService, BlobStorageService>();
+builder.Services.AddScoped<RefreshTokenRepo>();
 builder.Services.AddHttpClient<IGeminiService, GeminiService>();
 
 // ====================== CONFIGURAR LÍMITE DE ARCHIVOS (10 MB) ======================
@@ -202,6 +227,7 @@ else
 }
 
 // Azure App Service termina TLS externamente — UseHttpsRedirection no aplica detrás del proxy
+app.UseRateLimiter();
 app.UseCors("AllowAngular");
 app.UseAuthentication();
 app.UseAuthorization();
