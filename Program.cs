@@ -19,18 +19,29 @@ builder.Services.AddTransient<MailService>();
 // ====================== CORS ======================
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("AllowAngular", policy =>
-        policy.WithOrigins(
-            "http://localhost:4200",
+    var origins = new List<string>
+    {
+        "http://localhost:4200",
+        "https://clinicasalegria.vercel.app",
+        "https://clinicas-alegria.vercel.app"
+    };
+
+    // Orígenes LAN solo en desarrollo — no exponer HTTP plano en producción
+    if (builder.Environment.IsDevelopment())
+    {
+        origins.AddRange(new[]
+        {
             "http://192.168.1.16",
             "http://192.168.1.16:4200",
             "http://192.168.1.49",
-            "http://192.168.1.49:4200",
-            "https://clinicasalegria.vercel.app",
-            "https://clinicas-alegria.vercel.app"
-        )
-        .AllowAnyHeader()
-        .AllowAnyMethod()
+            "http://192.168.1.49:4200"
+        });
+    }
+
+    options.AddPolicy("AllowAngular", policy =>
+        policy.WithOrigins(origins.ToArray())
+              .AllowAnyHeader()
+              .AllowAnyMethod()
     );
 });
 
@@ -172,12 +183,25 @@ var app = builder.Build();
 // ====================== MIDDLEWARE ======================
 if (app.Environment.IsDevelopment())
 {
-    app.UseDeveloperExceptionPage(); // ✅ Ver errores detallados
+    app.UseDeveloperExceptionPage();
     app.UseSwagger();
     app.UseSwaggerUI();
 }
+else
+{
+    // En producción: no exponer stack traces al cliente
+    app.UseExceptionHandler(errorApp =>
+    {
+        errorApp.Run(async context =>
+        {
+            context.Response.StatusCode = 500;
+            context.Response.ContentType = "application/json";
+            await context.Response.WriteAsync("{\"error\":\"Error interno del servidor.\"}");
+        });
+    });
+}
 
-// app.UseHttpsRedirection();
+// Azure App Service termina TLS externamente — UseHttpsRedirection no aplica detrás del proxy
 app.UseCors("AllowAngular");
 app.UseAuthentication();
 app.UseAuthorization();

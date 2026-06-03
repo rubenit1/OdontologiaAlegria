@@ -8,6 +8,7 @@ namespace Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public sealed class MarketingController : ControllerBase
 {
     private readonly MarketingRepo _repo;
@@ -27,7 +28,7 @@ public sealed class MarketingController : ControllerBase
     public async Task<ActionResult<IEnumerable<MarketingAudienciaDto>>> GetAudiencia([FromQuery] string tipo)
     {
         if (string.IsNullOrEmpty(tipo)) return BadRequest("El tipo de campaña es obligatorio.");
-        
+
         var audiencia = await _repo.GetAudienciaAsync(tipo);
         return Ok(audiencia);
     }
@@ -39,9 +40,8 @@ public sealed class MarketingController : ControllerBase
         if (request.Pacientes == null || request.Pacientes.Count == 0 || string.IsNullOrEmpty(request.Mensaje))
             return BadRequest(new { mensaje = "Datos incompletos para lanzar campaña.", pacientes = request.Pacientes?.Count });
 
-        // Obtener correos y nombres reales de la BD para esos IDs
         var audienciaReal = await _repo.GetAudienciaInfoByIdsAsync(request.Pacientes);
-        
+
         string subject = $"Boletín Especial: {request.Tipo.Replace("_", " ")} - Clínicas Alegría";
         var pacientesLista = audienciaReal.ToList();
         var mailServiceRef = _mailService;
@@ -67,8 +67,6 @@ public sealed class MarketingController : ControllerBase
         return Ok(new { success = true, mensaje = $"Campaña '{request.Tipo}' procesándose para {request.Pacientes.Count} pacientes en segundo plano." });
     }
 
-
-    [Authorize]
     [HttpPost("banner")]
     [RequestSizeLimit(5 * 1024 * 1024)]
     public async Task<IActionResult> SubirBanner(IFormFile archivo)
@@ -81,6 +79,11 @@ public sealed class MarketingController : ControllerBase
         catch (ArgumentException ex)
         {
             return BadRequest(new { error = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error al subir banner de marketing");
+            return StatusCode(500, new { error = "Error al procesar el archivo." });
         }
     }
 }

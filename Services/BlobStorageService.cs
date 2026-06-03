@@ -30,41 +30,49 @@ public sealed class BlobStorageService : IBlobStorageService
 
     public async Task<string> SubirRadiografiaAsync(IFormFile archivo, int exploracionId, string categoria)
     {
-        // Validar archivo
         if (archivo is null || archivo.Length == 0)
             throw new ArgumentException("El archivo está vacío.");
 
-        // Validar extensión
-        var extensionesPermitidas = new[] { ".jpg", ".jpeg", ".png", ".bmp", ".gif" };
-        var extension = Path.GetExtension(archivo.FileName).ToLowerInvariant();
-
-        if (!extensionesPermitidas.Contains(extension))
-            throw new ArgumentException($"Extensión no permitida. Use: {string.Join(", ", extensionesPermitidas)}");
-
-        // Validar tamaño (máximo 10 MB)
         const long maxSizeBytes = 10 * 1024 * 1024;
         if (archivo.Length > maxSizeBytes)
             throw new ArgumentException("El archivo excede el tamaño máximo de 10 MB.");
 
-        // Generar nombre único: exploracion-123/maxilar-2025-02-04-abc123.jpg
+        // Validar por magic bytes (igual que banners — ignora extensión y Content-Type del cliente)
+        var header = new byte[12];
+        using (var peek = archivo.OpenReadStream())
+            await peek.ReadAsync(header);
+
+        string? detectedMime = null;
+        string? detectedExt  = null;
+
+        foreach (var (magic, offset, mime, ext) in _allowedTypes)
+        {
+            if (header.Skip(offset).Take(magic.Length).SequenceEqual(magic))
+            {
+                if (mime == "image/webp")
+                {
+                    var webpMark = new byte[] { 0x57, 0x45, 0x42, 0x50 };
+                    if (!header.Skip(8).Take(4).SequenceEqual(webpMark)) continue;
+                }
+                detectedMime = mime;
+                detectedExt  = ext;
+                break;
+            }
+        }
+
+        if (detectedMime is null)
+            throw new ArgumentException("Tipo de archivo no permitido. Solo se aceptan JPEG, PNG, GIF o WebP.");
+
         var timestamp = DateTime.UtcNow.ToString("yyyy-MM-dd-HHmmss");
         var guid = Guid.NewGuid().ToString("N")[..8];
-        var blobName = $"exploracion-{exploracionId}/{categoria.ToLower()}-{timestamp}-{guid}{extension}";
+        var blobName = $"exploracion-{exploracionId}/{categoria.ToLower()}-{timestamp}-{guid}{detectedExt}";
 
-        // Obtener container
         var containerClient = _blobServiceClient.GetBlobContainerClient(_containerName);
         await containerClient.CreateIfNotExistsAsync(PublicAccessType.None);
 
-        // Subir archivo
         var blobClient = containerClient.GetBlobClient(blobName);
-
-        using (var stream = archivo.OpenReadStream())
-        {
-            await blobClient.UploadAsync(stream, new BlobHttpHeaders
-            {
-                ContentType = archivo.ContentType
-            });
-        }
+        using var stream = archivo.OpenReadStream();
+        await blobClient.UploadAsync(stream, new BlobHttpHeaders { ContentType = detectedMime });
 
         return blobName;
     }

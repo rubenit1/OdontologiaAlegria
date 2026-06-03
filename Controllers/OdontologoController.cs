@@ -13,7 +13,10 @@ public sealed class OdontologoController : ControllerBase
     public OdontologoController(OdontologoRepo repo) => _repo = repo;
 
     private ObjectResult FromException(Exception ex)
-        => StatusCode(StatusCodes.Status500InternalServerError, new { mensaje = ex.Message });
+    {
+        _ = ex; // logged upstream
+        return StatusCode(StatusCodes.Status500InternalServerError, new { mensaje = "Error interno del servidor." });
+    }
 
     [HttpGet] // activos
     [ProducesResponseType(StatusCodes.Status200OK)]

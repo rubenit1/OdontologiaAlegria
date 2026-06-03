@@ -76,9 +76,9 @@ public sealed class CitaController : ControllerBase
                 );
                 emailEnviado = true;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                errorCorreo = ex.Message;
+                errorCorreo = "Error al enviar correo de notificación.";
             }
         }
         return Ok(new { mensaje = "Cita actualizada con éxito.", emailEnviado, errorCorreo });
@@ -145,7 +145,7 @@ public sealed class CitaController : ControllerBase
                 );
                 emailEnviado = true;
             }
-            catch (Exception ex) { errorCorreo = ex.Message; }
+            catch (Exception) { errorCorreo = "Error al enviar correo de notificación."; }
         }
         return StatusCode(201, new { id = nuevaCitaId.Value, emailEnviado, errorCorreo });
     }
@@ -170,7 +170,7 @@ public sealed class CitaController : ControllerBase
                 );
                 emailEnviado = true;
             }
-            catch (Exception ex) { errorCorreo = ex.Message; }
+            catch (Exception) { errorCorreo = "Error al enviar correo de notificación."; }
         }
         return Ok(new { mensaje = "Cita reagendada con éxito.", emailEnviado, errorCorreo });
     }
@@ -199,9 +199,9 @@ public sealed class CitaController : ControllerBase
             await _mailService.SendAppointmentConfirmationAsync(to, "Prueba SMTP", fecha, inicio, fin, "Dra. Prueba", "Sede Prueba");
             return Ok(new { enviado = true, a = to });
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            return StatusCode(500, new { enviado = false, tipo = ex.GetType().FullName, error = ex.Message });
+            return StatusCode(500, new { enviado = false, error = "Error al enviar correo de prueba." });
         }
     }
 
