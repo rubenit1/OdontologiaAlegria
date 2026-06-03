@@ -26,7 +26,8 @@ builder.Services.AddCors(options =>
             "http://192.168.1.16:4200",
             "http://192.168.1.49",
             "http://192.168.1.49:4200",
-            "https://clinicasalegria.vercel.app"
+            "https://clinicasalegria.vercel.app",
+            "https://clinicas-alegria.vercel.app"
         )
         .AllowAnyHeader()
         .AllowAnyMethod()
