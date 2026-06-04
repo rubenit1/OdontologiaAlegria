@@ -19,7 +19,6 @@ public class RecetaDto
 public class RecetaItemDto
 {
     public int Id { get; set; }
-    public int RecetaId { get; set; }
     public int? MedicamentoId { get; set; }
     public string NombreMedicamento { get; set; } = "";
     public string Dosis { get; set; } = "";

@@ -196,9 +196,6 @@ builder.Services.AddScoped<RecordatorioRepo>();
 builder.Services.AddHostedService<RecordatorioBackgroundService>();
 builder.Services.AddScoped<RecetaRepo>();
 builder.Services.AddSingleton<RecetaPdfService>();
-builder.Services.AddScoped<ReportesRepo>();
-builder.Services.AddScoped<ConsentimientoRepo>();
-builder.Services.AddSingleton<ConsentimientoPdfService>();
 
 // ====================== CONFIGURAR LÍMITE DE ARCHIVOS (10 MB) ======================
 
