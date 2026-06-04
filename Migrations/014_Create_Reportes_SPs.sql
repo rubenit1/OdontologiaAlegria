@@ -1,7 +1,6 @@
 -- Migración 014: Stored Procedures para Reportes de Negocio
 -- Fecha: 2026-06-04
-
-BEGIN TRANSACTION;
+-- Nota: CREATE/ALTER PROCEDURE debe ir en su propio batch (GO), no dentro de BEGIN TRAN
 
 -- SP 1: Citas por mes (últimos 24 meses)
 CREATE OR ALTER PROCEDURE dbo.sp_reporte_citas_por_mes
@@ -82,6 +81,3 @@ BEGIN
     ORDER BY anio, mes;
 END;
 GO
-
-COMMIT;
--- ROLLBACK; ← descomentar si algo falla durante la ejecución
