@@ -70,7 +70,7 @@ public class RecetaRepo
         if (receta is null) return null;
 
         receta.Items = (await conn.QueryAsync<RecetaItemDto>(@"
-            SELECT id, medicamento_id, nombre_medicamento, dosis, frecuencia, duracion, instrucciones, orden
+            SELECT id, receta_id, medicamento_id, nombre_medicamento, dosis, frecuencia, duracion, instrucciones, orden
             FROM receta_item
             WHERE receta_id = @id
             ORDER BY orden", new { id })).AsList();
@@ -81,7 +81,7 @@ public class RecetaRepo
     public async Task<IEnumerable<RecetaDto>> ListarPorPacienteAsync(int pacienteId)
     {
         using var conn = new SqlConnection(_cs);
-        return await conn.QueryAsync<RecetaDto>(@"
+        var recetas = (await conn.QueryAsync<RecetaDto>(@"
             SELECT
                 r.id,
                 r.paciente_id,
@@ -98,7 +98,23 @@ public class RecetaRepo
             INNER JOIN paciente   p ON r.paciente_id   = p.id
             INNER JOIN odontologo o ON r.odontologo_id = o.id
             WHERE r.paciente_id = @pacienteId
-            ORDER BY r.created_at DESC", new { pacienteId });
+            ORDER BY r.created_at DESC", new { pacienteId })).AsList();
+
+        if (recetas.Count > 0)
+        {
+            var ids = recetas.Select(r => r.Id).ToArray();
+            var items = (await conn.QueryAsync<RecetaItemDto>(@"
+                SELECT id, receta_id, medicamento_id, nombre_medicamento,
+                       dosis, frecuencia, duracion, instrucciones, orden
+                FROM receta_item
+                WHERE receta_id IN @ids
+                ORDER BY receta_id, orden", new { ids })).ToLookup(i => i.RecetaId);
+
+            foreach (var r in recetas)
+                r.Items = items[r.Id].ToList();
+        }
+
+        return recetas;
     }
 
     public async Task AnularAsync(int id)
