@@ -201,6 +201,16 @@ builder.Services.AddScoped<ConsentimientoRepo>();
 builder.Services.AddSingleton<ConsentimientoPdfService>();
 builder.Services.AddScoped<NotaEvolucionRepo>();
 
+// ====================== DENTAL AI SERVICE ======================
+builder.Services.AddHttpClient("DentalAI", client =>
+{
+    var baseUrl = builder.Configuration["DentalAI:BaseUrl"]
+                  ?? "https://dental-ai-service.azurewebsites.net";
+    client.BaseAddress = new Uri(baseUrl);
+    client.Timeout = TimeSpan.FromSeconds(60); // inferencia puede tardar ~5-10s
+});
+builder.Services.AddScoped<DentalAIService>();
+
 // ====================== CONFIGURAR LÍMITE DE ARCHIVOS (10 MB) ======================
 
 builder.Services.Configure<FormOptions>(options =>

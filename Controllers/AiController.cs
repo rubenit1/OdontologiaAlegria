@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using AppOdontologia.Services;
 using System.Text.Json;
+using DTOs.DentalAI;
+using Services;
 
 namespace AppOdontologia.Controllers;
 
@@ -11,10 +13,56 @@ namespace AppOdontologia.Controllers;
 public class AiController : ControllerBase
 {
     private readonly IGeminiService _geminiService;
+    private readonly DentalAIService _dentalAI;
+    private readonly IBlobStorageService _blob;
+    private readonly RadiografiaRepo _radiografiaRepo;
 
-    public AiController(IGeminiService geminiService)
+    public AiController(
+        IGeminiService geminiService,
+        DentalAIService dentalAI,
+        IBlobStorageService blob,
+        RadiografiaRepo radiografiaRepo)
     {
-        _geminiService = geminiService;
+        _geminiService  = geminiService;
+        _dentalAI       = dentalAI;
+        _blob           = blob;
+        _radiografiaRepo = radiografiaRepo;
+    }
+
+    // POST /api/ai/analizar-radiografia/{radiografiaId}
+    [HttpPost("analizar-radiografia/{radiografiaId:int}")]
+    public async Task<IActionResult> AnalizarRadiografia(int radiografiaId)
+    {
+        var radiografia = await _radiografiaRepo.ObtenerAsync(radiografiaId);
+        if (radiografia is null)
+            return NotFound(new { mensaje = "Radiografía no encontrada." });
+
+        if (string.IsNullOrWhiteSpace(radiografia.BlobName))
+            return BadRequest(new { mensaje = "Esta radiografía no tiene archivo asociado." });
+
+        try
+        {
+            var (stream, contentType) = await _blob.DescargarRadiografiaAsync(radiografia.BlobName);
+            var resultado = await _dentalAI.AnalizarAsync(stream, contentType, radiografia.BlobName);
+            return Ok(resultado);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.ServiceUnavailable
+                                           || ex.StatusCode == null)
+        {
+            return StatusCode(503, new { mensaje = "El servicio de IA no está disponible. Intenta más tarde." });
+        }
+        catch (Exception)
+        {
+            return StatusCode(500, new { mensaje = "Error al analizar la radiografía." });
+        }
+    }
+
+    // GET /api/ai/dental/health
+    [HttpGet("dental/health")]
+    public async Task<IActionResult> HealthDentalAI()
+    {
+        var ok = await _dentalAI.VerificarSaludAsync();
+        return ok ? Ok(new { status = "ok" }) : StatusCode(503, new { status = "unavailable" });
     }
 
     [HttpPost("process-voice")]
