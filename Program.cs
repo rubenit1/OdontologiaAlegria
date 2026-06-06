@@ -199,6 +199,7 @@ builder.Services.AddSingleton<RecetaPdfService>();
 builder.Services.AddScoped<ReportesRepo>();
 builder.Services.AddScoped<ConsentimientoRepo>();
 builder.Services.AddSingleton<ConsentimientoPdfService>();
+builder.Services.AddScoped<NotaEvolucionRepo>();
 
 // ====================== CONFIGURAR LÍMITE DE ARCHIVOS (10 MB) ======================
 
