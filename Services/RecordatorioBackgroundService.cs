@@ -41,14 +41,18 @@ public class RecordatorioBackgroundService : BackgroundService
         var repo = new RecordatorioRepo(_config);
         var mail = scope.ServiceProvider.GetRequiredService<MailService>();
 
-        var pendientes24h = await repo.GetPendientes24hAsync();
-        var pendientes2h  = await repo.GetPendientes2hAsync();
+        var pendientes24h    = await repo.GetPendientes24hAsync();
+        var pendientes2h     = await repo.GetPendientes2hAsync();
+        var pendientesSeguim = await repo.GetPendientesSeguimientoAsync();
 
         foreach (var cita in pendientes24h)
             await EnviarAsync(repo, mail, cita, "24H");
 
         foreach (var cita in pendientes2h)
             await EnviarAsync(repo, mail, cita, "2H");
+
+        foreach (var cita in pendientesSeguim)
+            await EnviarSeguimientoAsync(repo, mail, cita);
     }
 
     private async Task EnviarAsync(
@@ -97,6 +101,30 @@ public class RecordatorioBackgroundService : BackgroundService
         //     // TODO: llamar la API de Meta con el url construido
         //     await repo.LogAsync(cita.Id, tipo, "WHATSAPP", exitoso: true);
         // }
+    }
+
+    private async Task EnviarSeguimientoAsync(
+        RecordatorioRepo repo,
+        MailService mail,
+        CitaRecordatorioDto cita)
+    {
+        try
+        {
+            await mail.SendSeguimientoAsync(
+                cita.PacienteEmail,
+                cita.PacienteNombre,
+                cita.FechaHoraInicio,
+                cita.OdontologoNombre,
+                cita.SedeNombre);
+
+            await repo.LogAsync(cita.Id, "SEGUIMIENTO", "EMAIL", exitoso: true);
+            _logger.LogInformation("Seguimiento post-tratamiento enviado a cita {CitaId}", cita.Id);
+        }
+        catch (Exception ex)
+        {
+            await repo.LogAsync(cita.Id, "SEGUIMIENTO", "EMAIL", exitoso: false, errorMsg: ex.Message[..Math.Min(500, ex.Message.Length)]);
+            _logger.LogWarning("Error enviando seguimiento a cita {CitaId}: {Error}", cita.Id, ex.Message);
+        }
     }
 
     private static string ToE164(string? telefono, string? codigoPais = "502")

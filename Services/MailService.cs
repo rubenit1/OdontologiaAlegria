@@ -257,6 +257,70 @@ public class MailService
         await smtp.DisconnectAsync(true);
     }
 
+    public async Task SendSeguimientoAsync(
+        string toEmail,
+        string patientName,
+        DateTime fechaCita,
+        string doctorName,
+        string sede)
+    {
+        var fecha   = fechaCita.ToString("dd/MM/yyyy");
+        var subject = "¿Cómo te has sentido después de tu cita? — Clínicas Alegría";
+
+        var htmlBody = $@"
+            <div style='font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:24px;
+                        border:1px solid #e0e0e0;border-radius:12px;background:#ffffff;'>
+                <div style='text-align:center;margin-bottom:20px;'>
+                    <h2 style='color:#0d7377;margin:0;'>🦷 Clínicas Alegría</h2>
+                    <p style='color:#888;font-size:13px;margin-top:4px;'>Tu sonrisa, nuestra mayor alegría</p>
+                </div>
+                <h3 style='color:#2c3e50;'>Hola {patientName},</h3>
+                <p style='font-size:16px;color:#444;'>
+                    Han pasado unos días desde tu cita del <strong>{fecha}</strong> con
+                    <strong>{doctorName}</strong> en nuestra sede <strong>{sede}</strong>,
+                    y queremos saber cómo te has sentido.
+                </p>
+                <div style='background:#f0fafa;border-left:4px solid #0d7377;border-radius:8px;
+                            padding:16px 20px;margin:20px 0;'>
+                    <p style='margin:6px 0;font-weight:bold;color:#0d7377;'>Recuerda estos cuidados post-tratamiento:</p>
+                    <ul style='margin:8px 0;padding-left:20px;color:#444;line-height:1.8;'>
+                        <li>Sigue las indicaciones de higiene que te recomendó tu odontólogo/a.</li>
+                        <li>Evita alimentos muy duros o muy calientes por 24-48 horas si tuviste algún procedimiento.</li>
+                        <li>Si tomaste antibióticos o analgésicos, completa el tratamiento indicado.</li>
+                    </ul>
+                </div>
+                <p style='font-size:15px;color:#444;'>
+                    Si tienes alguna molestia, duda o necesitas una consulta de seguimiento,
+                    no dudes en contactarnos. Estamos aquí para ayudarte. 😊
+                </p>
+                <div style='text-align:center;margin:28px 0;'>
+                    <a href='https://clinicas-alegria.vercel.app'
+                       style='background:#0d7377;color:#fff;padding:12px 28px;border-radius:8px;
+                              text-decoration:none;font-weight:bold;font-size:15px;'>
+                        Agendar seguimiento
+                    </a>
+                </div>
+                <hr style='border:0;border-top:1px solid #eee;margin:24px 0;'/>
+                <p style='text-align:center;color:#bbb;font-size:12px;'>
+                    &copy; {DateTime.Now.Year} Clínicas Alegría
+                </p>
+            </div>";
+
+        var message = new MimeMessage();
+        message.From.Add(new MailboxAddress(_mailSettings.DisplayName, _mailSettings.Mail));
+        message.To.Add(MailboxAddress.Parse(toEmail));
+        message.Subject = subject;
+        message.Body = new TextPart("html") { Text = htmlBody };
+
+        using var smtp = new SmtpClient();
+        await smtp.ConnectAsync(_mailSettings.Host, _mailSettings.Port, SecureSocketOptions.StartTls);
+        smtp.AuthenticationMechanisms.Clear();
+        smtp.AuthenticationMechanisms.Add("LOGIN");
+        await smtp.AuthenticateAsync(_mailSettings.Mail, _mailSettings.Password);
+        await smtp.SendAsync(message);
+        await smtp.DisconnectAsync(true);
+    }
+
     public async Task SendMarketingEmailAsync(string toEmail, string patientName, string subject, string plainTextBody, string? bannerUrl = null, int edad = 0, string genero = "", string estadoCivil = "")
     {
         var formattedBody = plainTextBody.Replace("\n", "<br/>")
