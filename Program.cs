@@ -211,6 +211,7 @@ builder.Services.AddHttpClient("DentalAI", client =>
 });
 builder.Services.AddScoped<DentalAIService>();
 builder.Services.AddScoped<IAFeedbackRepo>();
+builder.Services.AddScoped<RecepcionRepo>();
 
 // ====================== CONFIGURAR LÍMITE DE ARCHIVOS (10 MB) ======================
 
