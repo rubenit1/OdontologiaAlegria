@@ -28,6 +28,8 @@ public class DentalAIResultDto
 {
     public string Modelo { get; set; } = "";
     public int ClasesTotales { get; set; }
+    public string TipoImagen { get; set; } = "";       // periapical | panoramica | no_radiografia | desconocido
+    public bool Apto { get; set; }                      // si el modelo es adecuado para este tipo de imagen
     public List<HallazgoDto> Hallazgos { get; set; } = new();
     public int Total { get; set; }
     public double Umbral { get; set; }
