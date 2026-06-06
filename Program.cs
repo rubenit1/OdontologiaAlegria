@@ -210,6 +210,7 @@ builder.Services.AddHttpClient("DentalAI", client =>
     client.Timeout = TimeSpan.FromSeconds(60); // inferencia puede tardar ~5-10s
 });
 builder.Services.AddScoped<DentalAIService>();
+builder.Services.AddScoped<IAFeedbackRepo>();
 
 // ====================== CONFIGURAR LÍMITE DE ARCHIVOS (10 MB) ======================
 

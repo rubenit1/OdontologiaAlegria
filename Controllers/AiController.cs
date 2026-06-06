@@ -4,6 +4,7 @@ using AppOdontologia.Services;
 using System.Text.Json;
 using DTOs.DentalAI;
 using Services;
+using API.Helpers;
 
 namespace AppOdontologia.Controllers;
 
@@ -16,17 +17,23 @@ public class AiController : ControllerBase
     private readonly DentalAIService _dentalAI;
     private readonly IBlobStorageService _blob;
     private readonly RadiografiaRepo _radiografiaRepo;
+    private readonly IAFeedbackRepo _feedbackRepo;
+
+    private static readonly HashSet<string> VeredictosValidos =
+        new() { "CORRECTO", "FALSO_POSITIVO", "CORREGIDO" };
 
     public AiController(
         IGeminiService geminiService,
         DentalAIService dentalAI,
         IBlobStorageService blob,
-        RadiografiaRepo radiografiaRepo)
+        RadiografiaRepo radiografiaRepo,
+        IAFeedbackRepo feedbackRepo)
     {
         _geminiService  = geminiService;
         _dentalAI       = dentalAI;
         _blob           = blob;
         _radiografiaRepo = radiografiaRepo;
+        _feedbackRepo   = feedbackRepo;
     }
 
     // POST /api/ai/analizar-radiografia/{radiografiaId}
@@ -64,6 +71,29 @@ public class AiController : ControllerBase
         var ok = await _dentalAI.VerificarSaludAsync();
         return ok ? Ok(new { status = "ok" }) : StatusCode(503, new { status = "unavailable" });
     }
+
+    // POST /api/ai/feedback — el odontólogo valida un hallazgo del modelo
+    [HttpPost("feedback")]
+    public async Task<IActionResult> GuardarFeedback([FromBody] IAFeedbackCreateDto dto)
+    {
+        if (!VeredictosValidos.Contains(dto.Veredicto))
+            return BadRequest(new { mensaje = "Veredicto inválido. Use CORRECTO, FALSO_POSITIVO o CORREGIDO." });
+
+        if (dto.Veredicto == "CORREGIDO" && string.IsNullOrWhiteSpace(dto.ClaseReal))
+            return BadRequest(new { mensaje = "Al corregir debe indicar la clase real." });
+
+        var radiografia = await _radiografiaRepo.ObtenerAsync(dto.RadiografiaId);
+        if (radiografia is null)
+            return NotFound(new { mensaje = "Radiografía no encontrada." });
+
+        var id = await _feedbackRepo.CrearAsync(dto, this.ObtenerUsuarioId());
+        return Ok(new { id, mensaje = "Feedback registrado. Gracias por mejorar el modelo." });
+    }
+
+    // GET /api/ai/feedback/stats — tasa de acierto acumulada
+    [HttpGet("feedback/stats")]
+    public async Task<IActionResult> EstadisticasFeedback()
+        => Ok(await _feedbackRepo.ObtenerEstadisticasAsync());
 
     [HttpPost("process-voice")]
     public async Task<IActionResult> ProcessVoice([FromBody] VoiceRequest request)
