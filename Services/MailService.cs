@@ -257,6 +257,59 @@ public class MailService
         await smtp.DisconnectAsync(true);
     }
 
+    public async Task SendRecetaAsync(
+        string toEmail,
+        string patientName,
+        byte[] pdfBytes,
+        int recetaId,
+        string doctorName)
+    {
+        var subject = "Tu receta médica — Clínicas Alegría";
+
+        var htmlBody = $@"
+            <div style='font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:24px;
+                        border:1px solid #e0e0e0;border-radius:12px;background:#ffffff;'>
+                <div style='text-align:center;margin-bottom:20px;'>
+                    <h2 style='color:#0d7377;margin:0;'>🦷 Clínicas Alegría</h2>
+                    <p style='color:#888;font-size:13px;margin-top:4px;'>Tu sonrisa, nuestra mayor alegría</p>
+                </div>
+                <h3 style='color:#2c3e50;'>Hola {patientName},</h3>
+                <p style='font-size:16px;color:#444;'>
+                    Adjuntamos tu <strong>receta médica</strong> emitida por <strong>{doctorName}</strong>
+                    en la Clínica Dental Alegría.
+                </p>
+                <div style='background:#f0fafa;border-left:4px solid #0d7377;border-radius:8px;
+                            padding:16px 20px;margin:20px 0;'>
+                    <p style='margin:6px 0;'>📄 Encontrarás el documento PDF adjunto a este correo.</p>
+                    <p style='margin:6px 0;font-size:14px;color:#666;'>
+                        Sigue las indicaciones de dosis y frecuencia según lo prescrito.
+                        Ante cualquier duda, contáctanos.
+                    </p>
+                </div>
+                <hr style='border:0;border-top:1px solid #eee;margin:24px 0;'/>
+                <p style='text-align:center;color:#bbb;font-size:12px;'>
+                    &copy; {DateTime.Now.Year} Clínicas Alegría
+                </p>
+            </div>";
+
+        var builder = new BodyBuilder { HtmlBody = htmlBody };
+        builder.Attachments.Add($"receta-{recetaId:D4}.pdf", pdfBytes, ContentType.Parse("application/pdf"));
+
+        var message = new MimeMessage();
+        message.From.Add(new MailboxAddress(_mailSettings.DisplayName, _mailSettings.Mail));
+        message.To.Add(MailboxAddress.Parse(toEmail));
+        message.Subject = subject;
+        message.Body = builder.ToMessageBody();
+
+        using var smtp = new SmtpClient();
+        await smtp.ConnectAsync(_mailSettings.Host, _mailSettings.Port, SecureSocketOptions.StartTls);
+        smtp.AuthenticationMechanisms.Clear();
+        smtp.AuthenticationMechanisms.Add("LOGIN");
+        await smtp.AuthenticateAsync(_mailSettings.Mail, _mailSettings.Password);
+        await smtp.SendAsync(message);
+        await smtp.DisconnectAsync(true);
+    }
+
     public async Task SendSeguimientoAsync(
         string toEmail,
         string patientName,

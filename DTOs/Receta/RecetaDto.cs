@@ -5,6 +5,8 @@ public class RecetaDto
     public int Id { get; set; }
     public int PacienteId { get; set; }
     public string PacienteNombre { get; set; } = "";
+    public string? PacienteEmail { get; set; }
+    public string? PacienteTelefono { get; set; }
     public int OdontologoId { get; set; }
     public string OdontologoNombre { get; set; } = "";
     public string? OdontologoMatricula { get; set; }

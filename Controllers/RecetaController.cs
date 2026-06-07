@@ -9,11 +9,13 @@ public class RecetaController : ControllerBase
 {
     private readonly RecetaRepo _repo;
     private readonly RecetaPdfService _pdf;
+    private readonly MailService _mail;
 
-    public RecetaController(RecetaRepo repo, RecetaPdfService pdf)
+    public RecetaController(RecetaRepo repo, RecetaPdfService pdf, MailService mail)
     {
         _repo = repo;
         _pdf = pdf;
+        _mail = mail;
     }
 
     // POST /api/receta
@@ -49,6 +51,34 @@ public class RecetaController : ControllerBase
 
         var bytes = _pdf.Generar(receta);
         return File(bytes, "application/pdf", $"receta-{id:D4}.pdf");
+    }
+
+    // POST /api/receta/{id}/enviar-correo
+    [HttpPost("{id:int}/enviar-correo")]
+    public async Task<IActionResult> EnviarCorreo(int id)
+    {
+        var receta = await _repo.ObtenerAsync(id);
+        if (receta is null) return NotFound();
+
+        if (string.IsNullOrWhiteSpace(receta.PacienteEmail))
+            return BadRequest(new { mensaje = "El paciente no tiene correo registrado." });
+
+        try
+        {
+            var bytes = _pdf.Generar(receta);
+            await _mail.SendRecetaAsync(
+                receta.PacienteEmail,
+                receta.PacienteNombre,
+                bytes,
+                receta.Id,
+                receta.OdontologoNombre);
+
+            return Ok(new { mensaje = $"Receta enviada a {receta.PacienteEmail}." });
+        }
+        catch (Exception)
+        {
+            return StatusCode(500, new { mensaje = "No se pudo enviar el correo. Intenta más tarde." });
+        }
     }
 
     // DELETE /api/receta/{id}  (soft delete — anula)
