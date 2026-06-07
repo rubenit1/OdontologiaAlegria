@@ -15,6 +15,7 @@ public class RecetaDto
     public string? Diagnostico { get; set; }
     public string? IndicacionesGenerales { get; set; }
     public string Estado { get; set; } = "ACTIVA";
+    public string? CodigoVerificacion { get; set; }
     public List<RecetaItemDto> Items { get; set; } = new();
 }
 

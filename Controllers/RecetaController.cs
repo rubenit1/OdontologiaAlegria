@@ -18,8 +18,9 @@ public class RecetaController : ControllerBase
         _mail = mail;
     }
 
-    // POST /api/receta
+    // POST /api/receta — solo Odontólogos y Administrador pueden emitir recetas
     [HttpPost]
+    [Authorize(Roles = "Administrador,Odontologo")]
     public async Task<IActionResult> Crear([FromBody] RecetaCreateDto dto)
     {
         if (dto.Items.Count == 0)
@@ -81,13 +82,25 @@ public class RecetaController : ControllerBase
         }
     }
 
-    // DELETE /api/receta/{id}  (soft delete — anula)
+    // DELETE /api/receta/{id}  (soft delete — anula) — solo Odontólogo/Administrador
     [HttpDelete("{id:int}")]
+    [Authorize(Roles = "Administrador,Odontologo")]
     public async Task<IActionResult> Anular(int id)
     {
         var receta = await _repo.ObtenerAsync(id);
         if (receta is null) return NotFound();
         await _repo.AnularAsync(id);
         return NoContent();
+    }
+
+    // GET /api/receta/verificar/{codigo} — valida que la receta no fue alterada.
+    // Cualquier usuario autenticado puede verificar (farmacia, secretaria, etc.).
+    [HttpGet("verificar/{codigo}")]
+    public async Task<IActionResult> Verificar(string codigo)
+    {
+        var res = await _repo.VerificarPorCodigoAsync(codigo);
+        if (res is null)
+            return NotFound(new { encontrada = false, mensaje = "No existe una receta con ese código de verificación." });
+        return Ok(res);
     }
 }

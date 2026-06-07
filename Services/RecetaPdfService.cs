@@ -116,6 +116,21 @@ public class RecetaPdfService
                         .Text($"Dr(a). {receta.OdontologoNombre}").FontSize(8);
                     firma.Item().AlignCenter().Text("Firma y Sello").FontSize(8).FontColor("#888");
                 });
+
+                // Código de verificación de integridad
+                if (!string.IsNullOrWhiteSpace(receta.CodigoVerificacion))
+                {
+                    col.Item().PaddingTop(18).Background("#f0fafa").Padding(10).Row(row =>
+                    {
+                        row.RelativeItem().Column(v =>
+                        {
+                            v.Item().Text("CÓDIGO DE VERIFICACIÓN").FontSize(7).Bold().FontColor("#0d7377");
+                            v.Item().Text(receta.CodigoVerificacion).FontSize(13).Bold().FontColor("#333");
+                            v.Item().Text("Verifica la autenticidad de esta receta en el sistema de Clínicas Alegría.")
+                                .FontSize(7).FontColor("#888");
+                        });
+                    });
+                }
             });
 
         static void Footer(IContainer c) =>

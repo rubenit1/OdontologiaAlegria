@@ -1,6 +1,8 @@
 using Dapper;
 using DTOs.Receta;
 using Microsoft.Data.SqlClient;
+using System.Security.Cryptography;
+using System.Text;
 
 public class RecetaRepo
 {
@@ -9,22 +11,60 @@ public class RecetaRepo
     public RecetaRepo(IConfiguration cfg)
         => _cs = cfg.GetConnectionString("DefaultConnection")!;
 
+    // ── Integridad ──────────────────────────────────────────────────
+    // Hash SHA256 del contenido canónico de la receta. Si alguien altera
+    // diagnóstico, indicaciones o cualquier ítem, el hash deja de coincidir.
+    private static string CalcularHash(string? diagnostico, string? indicaciones, IEnumerable<RecetaItemDto> items)
+    {
+        var sb = new StringBuilder();
+        sb.Append(diagnostico?.Trim() ?? "").Append('|');
+        sb.Append(indicaciones?.Trim() ?? "").Append("||");
+        foreach (var it in items.OrderBy(i => i.Orden))
+        {
+            sb.Append(it.NombreMedicamento?.Trim() ?? "").Append('~');
+            sb.Append(it.Dosis?.Trim() ?? "").Append('~');
+            sb.Append(it.Frecuencia?.Trim() ?? "").Append('~');
+            sb.Append(it.Duracion?.Trim() ?? "").Append('~');
+            sb.Append(it.Instrucciones?.Trim() ?? "").Append('~');
+            sb.Append(it.Orden).Append(';');
+        }
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString()));
+        return Convert.ToHexString(bytes); // 64 chars
+    }
+
+    private static string GenerarCodigo()
+        => Guid.NewGuid().ToString("N")[..12].ToUpperInvariant();
+
     public async Task<int> CrearAsync(RecetaCreateDto dto)
     {
         using var conn = new SqlConnection(_cs);
         await conn.OpenAsync();
         using var tx = conn.BeginTransaction();
 
-        var recetaId = await conn.ExecuteScalarAsync<int>(@"
-            INSERT INTO receta (paciente_id, odontologo_id, cita_id, diagnostico, indicaciones_generales)
-            OUTPUT INSERTED.id
-            VALUES (@PacienteId, @OdontologoId, @CitaId, @Diagnostico, @IndicacionesGenerales)",
-            dto, tx);
-
+        // Ordenar ítems y calcular integridad antes de insertar
         for (int i = 0; i < dto.Items.Count; i++)
+            dto.Items[i].Orden = i + 1;
+
+        var itemsDto = dto.Items.Select(it => new RecetaItemDto
         {
-            var item = dto.Items[i];
-            item.Orden = i + 1;
+            NombreMedicamento = it.NombreMedicamento,
+            Dosis = it.Dosis,
+            Frecuencia = it.Frecuencia,
+            Duracion = it.Duracion,
+            Instrucciones = it.Instrucciones,
+            Orden = it.Orden
+        });
+        var hash   = CalcularHash(dto.Diagnostico, dto.IndicacionesGenerales, itemsDto);
+        var codigo = GenerarCodigo();
+
+        var recetaId = await conn.ExecuteScalarAsync<int>(@"
+            INSERT INTO receta (paciente_id, odontologo_id, cita_id, diagnostico, indicaciones_generales, codigo_verificacion, hash_contenido)
+            OUTPUT INSERTED.id
+            VALUES (@PacienteId, @OdontologoId, @CitaId, @Diagnostico, @IndicacionesGenerales, @codigo, @hash)",
+            new { dto.PacienteId, dto.OdontologoId, dto.CitaId, dto.Diagnostico, dto.IndicacionesGenerales, codigo, hash }, tx);
+
+        foreach (var item in dto.Items)
+        {
             await conn.ExecuteAsync(@"
                 INSERT INTO receta_item (receta_id, medicamento_id, nombre_medicamento, dosis, frecuencia, duracion, instrucciones, orden)
                 VALUES (@recetaId, @MedicamentoId, @NombreMedicamento, @Dosis, @Frecuencia, @Duracion, @Instrucciones, @Orden)",
@@ -45,6 +85,50 @@ public class RecetaRepo
         return recetaId;
     }
 
+    // Verifica que la receta no haya sido alterada (recalcula hash y compara)
+    public async Task<VerificacionRecetaDto?> VerificarPorCodigoAsync(string codigo)
+    {
+        var receta = await ObtenerPorCodigoAsync(codigo);
+        if (receta is null) return null;
+
+        var hashGuardado = await ObtenerHashAsync(receta.Id);
+
+        var resultado = new VerificacionRecetaDto
+        {
+            Encontrada = true,
+            Receta = receta,
+            Anulada = receta.Estado == "ANULADA",
+        };
+
+        if (string.IsNullOrEmpty(hashGuardado))
+        {
+            // Recetas previas a la feature: sin hash, no verificables
+            resultado.Verificable = false;
+            resultado.Integra = false;
+            return resultado;
+        }
+
+        var hashActual = CalcularHash(receta.Diagnostico, receta.IndicacionesGenerales, receta.Items);
+        resultado.Verificable = true;
+        resultado.Integra = string.Equals(hashActual, hashGuardado, StringComparison.OrdinalIgnoreCase);
+        return resultado;
+    }
+
+    private async Task<string?> ObtenerHashAsync(int recetaId)
+    {
+        using var conn = new SqlConnection(_cs);
+        return await conn.ExecuteScalarAsync<string?>(
+            "SELECT hash_contenido FROM receta WHERE id = @recetaId", new { recetaId });
+    }
+
+    public async Task<RecetaDto?> ObtenerPorCodigoAsync(string codigo)
+    {
+        using var conn = new SqlConnection(_cs);
+        var id = await conn.ExecuteScalarAsync<int?>(
+            "SELECT id FROM receta WHERE codigo_verificacion = @codigo", new { codigo });
+        return id.HasValue ? await ObtenerAsync(id.Value) : null;
+    }
+
     public async Task<RecetaDto?> ObtenerAsync(int id)
     {
         using var conn = new SqlConnection(_cs);
@@ -63,7 +147,8 @@ public class RecetaRepo
                 r.fecha,
                 r.diagnostico,
                 r.indicaciones_generales,
-                r.estado
+                r.estado,
+                r.codigo_verificacion
             FROM receta r
             INNER JOIN paciente   p ON r.paciente_id   = p.id
             INNER JOIN odontologo o ON r.odontologo_id = o.id
@@ -97,7 +182,8 @@ public class RecetaRepo
                 r.fecha,
                 r.diagnostico,
                 r.indicaciones_generales,
-                r.estado
+                r.estado,
+                r.codigo_verificacion
             FROM receta r
             INNER JOIN paciente   p ON r.paciente_id   = p.id
             INNER JOIN odontologo o ON r.odontologo_id = o.id
