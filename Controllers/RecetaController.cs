@@ -1,6 +1,7 @@
 using DTOs.Receta;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using API.Helpers;
 
 [ApiController]
@@ -113,14 +114,34 @@ public class RecetaController : ControllerBase
         return NoContent();
     }
 
-    // GET /api/receta/verificar/{codigo} — valida que la receta no fue alterada.
-    // Cualquier usuario autenticado puede verificar (farmacia, secretaria, etc.).
+    // GET /api/receta/verificar/{codigo} — verificación INTERNA (empleados autenticados).
+    // Rate-limited para evitar enumeración masiva incluso desde cuentas internas.
     [HttpGet("verificar/{codigo}")]
+    [EnableRateLimiting("verificar")]
     public async Task<IActionResult> Verificar(string codigo)
     {
         var res = await _repo.VerificarPorCodigoAsync(codigo);
         if (res is null)
             return NotFound(new { encontrada = false, mensaje = "No existe una receta con ese código de verificación." });
+        return Ok(res);
+    }
+
+    // GET /api/receta/verificar-publico?codigo=X&dpi=Y — verificación PÚBLICA (farmacias).
+    // Sin login, pero exige código + DPI del paciente (segundo factor) y rate limiting.
+    [AllowAnonymous]
+    [HttpGet("verificar-publico")]
+    [EnableRateLimiting("verificar")]
+    public async Task<IActionResult> VerificarPublico([FromQuery] string codigo, [FromQuery] string dpi)
+    {
+        if (string.IsNullOrWhiteSpace(codigo) || string.IsNullOrWhiteSpace(dpi))
+            return BadRequest(new { mensaje = "Debes indicar el código de verificación y el DPI del paciente." });
+
+        var res = await _repo.VerificarPublicoAsync(codigo.Trim(), dpi.Trim());
+
+        // No revelar si el código existe: misma respuesta si el par no coincide
+        if (res is null)
+            return NotFound(new { encontrada = false, mensaje = "El código y el DPI no coinciden con ninguna receta." });
+
         return Ok(res);
     }
 }

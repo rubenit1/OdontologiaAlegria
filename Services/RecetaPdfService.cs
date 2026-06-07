@@ -126,7 +126,9 @@ public class RecetaPdfService
                         {
                             v.Item().Text("CÓDIGO DE VERIFICACIÓN").FontSize(7).Bold().FontColor("#0d7377");
                             v.Item().Text(receta.CodigoVerificacion).FontSize(13).Bold().FontColor("#333");
-                            v.Item().Text("Verifica la autenticidad de esta receta en el sistema de Clínicas Alegría.")
+                            v.Item().Text("Verifica la autenticidad en: clinicas-alegria.vercel.app/#/verificar-receta")
+                                .FontSize(7).FontColor("#888");
+                            v.Item().Text("Requiere este código y el DPI del paciente.")
                                 .FontSize(7).FontColor("#888");
                         });
                     });

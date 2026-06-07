@@ -129,6 +129,51 @@ public class RecetaRepo
         return id.HasValue ? await ObtenerAsync(id.Value) : null;
     }
 
+    // Verificación PÚBLICA (farmacias): exige código + DPI del paciente como
+    // segundo factor para impedir enumeración masiva de códigos. Si el par no
+    // coincide, devuelve null (no revela si el código existe o no).
+    public async Task<VerificacionRecetaDto?> VerificarPublicoAsync(string codigo, string dpi)
+    {
+        using var conn = new SqlConnection(_cs);
+
+        var dpiNorm = new string((dpi ?? "").Where(char.IsDigit).ToArray());
+        if (string.IsNullOrEmpty(dpiNorm)) return null;
+
+        // Buscar receta por código cuyo paciente tenga ese DPI (comparación normalizada)
+        var id = await conn.ExecuteScalarAsync<int?>(@"
+            SELECT r.id
+            FROM receta r
+            INNER JOIN paciente p ON r.paciente_id = p.id
+            WHERE r.codigo_verificacion = @codigo
+              AND REPLACE(REPLACE(ISNULL(p.dpi,''), ' ', ''), '-', '') = @dpiNorm",
+            new { codigo, dpiNorm });
+
+        if (id is null) return null;  // código no existe o DPI no coincide → no se distingue
+
+        var receta = await ObtenerAsync(id.Value);
+        if (receta is null) return null;
+
+        var hashGuardado = await ObtenerHashAsync(receta.Id);
+        var resultado = new VerificacionRecetaDto
+        {
+            Encontrada = true,
+            Receta = receta,
+            Anulada = receta.Estado == "ANULADA",
+        };
+
+        if (string.IsNullOrEmpty(hashGuardado))
+        {
+            resultado.Verificable = false;
+            resultado.Integra = false;
+            return resultado;
+        }
+
+        var hashActual = CalcularHash(receta.Diagnostico, receta.IndicacionesGenerales, receta.Items);
+        resultado.Verificable = true;
+        resultado.Integra = string.Equals(hashActual, hashGuardado, StringComparison.OrdinalIgnoreCase);
+        return resultado;
+    }
+
     public async Task<RecetaDto?> ObtenerAsync(int id)
     {
         using var conn = new SqlConnection(_cs);

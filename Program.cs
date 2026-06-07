@@ -34,6 +34,18 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 0
             }
         ));
+
+    // Verificación pública de recetas (farmacias): frena enumeración de códigos
+    options.AddPolicy("verificar", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 20,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }
+        ));
     options.OnRejected = async (ctx, ct) =>
     {
         ctx.HttpContext.Response.StatusCode = 429;
