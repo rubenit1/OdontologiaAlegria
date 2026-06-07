@@ -1,6 +1,7 @@
 using DTOs.Receta;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using API.Helpers;
 
 [ApiController]
 [Route("api/[controller]")]
@@ -11,6 +12,11 @@ public class RecetaController : ControllerBase
     private readonly RecetaPdfService _pdf;
     private readonly MailService _mail;
 
+    // Usuarios excepcionales que pueden emitir recetas además de los Odontólogos
+    // (cuenta de pruebas del administrador del sistema).
+    private static readonly HashSet<string> UsuariosExcepcion =
+        new(StringComparer.OrdinalIgnoreCase) { "ruben.perez" };
+
     public RecetaController(RecetaRepo repo, RecetaPdfService pdf, MailService mail)
     {
         _repo = repo;
@@ -18,11 +24,23 @@ public class RecetaController : ControllerBase
         _mail = mail;
     }
 
-    // POST /api/receta — solo Odontólogos y Administrador pueden emitir recetas
+    // Solo Odontólogos (por seguridad) y la cuenta de pruebas pueden emitir/anular recetas
+    private bool PuedeEmitirRecetas()
+    {
+        var rol = this.ObtenerRol();
+        var usuario = this.ObtenerUsuarioNombre();
+        return rol.Equals("Odontologo", StringComparison.OrdinalIgnoreCase)
+            || rol.Equals("Odontólogo", StringComparison.OrdinalIgnoreCase)
+            || UsuariosExcepcion.Contains(usuario);
+    }
+
+    // POST /api/receta — solo Odontólogos (y la cuenta de pruebas) emiten recetas
     [HttpPost]
-    [Authorize(Roles = "Administrador,Odontologo")]
     public async Task<IActionResult> Crear([FromBody] RecetaCreateDto dto)
     {
+        if (!PuedeEmitirRecetas())
+            return StatusCode(403, new { mensaje = "Solo los odontólogos pueden emitir recetas." });
+
         if (dto.Items.Count == 0)
             return BadRequest(new { mensaje = "La receta debe tener al menos un medicamento." });
 
@@ -82,11 +100,13 @@ public class RecetaController : ControllerBase
         }
     }
 
-    // DELETE /api/receta/{id}  (soft delete — anula) — solo Odontólogo/Administrador
+    // DELETE /api/receta/{id}  (soft delete — anula) — solo Odontólogo/cuenta de pruebas
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = "Administrador,Odontologo")]
     public async Task<IActionResult> Anular(int id)
     {
+        if (!PuedeEmitirRecetas())
+            return StatusCode(403, new { mensaje = "Solo los odontólogos pueden anular recetas." });
+
         var receta = await _repo.ObtenerAsync(id);
         if (receta is null) return NotFound();
         await _repo.AnularAsync(id);
