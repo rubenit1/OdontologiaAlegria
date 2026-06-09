@@ -21,7 +21,7 @@ public sealed class UsuarioRepo
             {
                 opcion = 'C',
                 nombre_usuario = dto.Nombre_Usuario,
-                password_hash = dto.Password_Hash,
+                password_hash = BCrypt.Net.BCrypt.HashPassword(dto.Password_Hash, workFactor: 12),
                 rol_id = dto.Rol_Id,
                 email = dto.Email,
                 estado = dto.Estado
@@ -64,7 +64,10 @@ public sealed class UsuarioRepo
                 opcion = 'U',
                 id,
                 nombre_usuario = dto.Nombre_Usuario,
-                password_hash = dto.Password_Hash,
+                // Hashear solo si se envió una nueva contraseña; null = no cambiar en el SP
+                password_hash = string.IsNullOrWhiteSpace(dto.Password_Hash)
+                    ? null
+                    : BCrypt.Net.BCrypt.HashPassword(dto.Password_Hash, workFactor: 12),
                 rol_id = dto.Rol_Id,
                 email = dto.Email,
                 estado = dto.Estado
