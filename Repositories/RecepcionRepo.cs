@@ -13,10 +13,13 @@ public class RecepcionRepo
     {
         using var conn = new SqlConnection(_cs);
 
-        // Rango SARGABLE [hoy 00:00, mañana 00:00) → usa idx_cita_fecha_inicio
-        // (evita CAST sobre la columna que invalidaría el índice)
-        var hoy     = DateTime.Today;
-        var manana  = hoy.AddDays(1);
+        // Rango SARGABLE [hoy 00:00, mañana 00:00) en hora local de Guatemala (UTC-6).
+        // DateTime.Today usa UTC en servidores Linux (Azure App Service) → daría el día
+        // incorrecto entre 18:00 y 23:59 hora local.
+        var tzId   = OperatingSystem.IsWindows() ? "Central America Standard Time" : "America/Guatemala";
+        var tz     = TimeZoneInfo.FindSystemTimeZoneById(tzId);
+        var hoy    = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tz).Date;
+        var manana = hoy.AddDays(1);
 
         // Lee de la vista vw_cita_detalle (joins encapsulados), sin canceladas
         var citas = (await conn.QueryAsync<RecepcionCitaDto>(@"
