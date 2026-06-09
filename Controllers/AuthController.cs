@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Data.SqlClient;
 using System.Data;
 using System.Security.Claims;
+using System.Security.Cryptography;
 
 namespace AppOdontologia.Controllers
 {
@@ -22,11 +23,14 @@ namespace AppOdontologia.Controllers
         // Hash dummy BCrypt (work factor 12) para anti-timing attack cuando el usuario no existe
         private const string DummyHash = "$2a$12$WNuGpFIl9FUm2rq.f7OiPuH6JlhTm7.d8zCRDW5N1DqgqE7G2OmWy";
 
-        public AuthController(JwtService jwtService, RefreshTokenRepo refreshRepo, IConfiguration cfg)
+        private readonly MailService _mail;
+
+        public AuthController(JwtService jwtService, RefreshTokenRepo refreshRepo, IConfiguration cfg, MailService mail)
         {
             _jwtService = jwtService;
             _refreshRepo = refreshRepo;
             _cfg = cfg;
+            _mail = mail;
         }
 
         // ──────────────────────────────────────────────────────────
@@ -245,6 +249,97 @@ namespace AppOdontologia.Controllers
         }
 
         // ──────────────────────────────────────────────────────────
+        // POST /api/auth/forgot-password
+        // ──────────────────────────────────────────────────────────
+        [HttpPost("forgot-password")]
+        [EnableRateLimiting("login")]
+        [AllowAnonymous]
+        public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request?.Email))
+                return BadRequest(new { error = "Correo requerido." });
+
+            // Siempre 200 para no revelar si el correo existe
+            try
+            {
+                var cs = _cfg.GetConnectionString("DefaultConnection");
+                using var con = new SqlConnection(cs);
+
+                var usuario = await con.QuerySingleOrDefaultAsync<(int Id, string Nombre)>(
+                    "SELECT id, nombre_usuario FROM dbo.usuario WHERE email = @Email AND activo = 1",
+                    new { Email = request.Email.Trim().ToLower() });
+
+                if (usuario.Id > 0)
+                {
+                    var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLower();
+                    var expira = DateTime.UtcNow.AddHours(1);
+
+                    await con.ExecuteAsync(
+                        "INSERT INTO dbo.password_reset_tokens (UsuarioId, Token, ExpiraEn) VALUES (@UsuarioId, @Token, @ExpiraEn)",
+                        new { UsuarioId = usuario.Id, Token = token, ExpiraEn = expira });
+
+                    var frontendUrl = _cfg["App:FrontendUrl"] ?? "http://localhost:4200";
+                    var resetUrl = $"{frontendUrl}/#/auth/reset-password?token={token}";
+
+                    await _mail.SendPasswordResetAsync(request.Email.Trim(), usuario.Nombre, resetUrl);
+                }
+            }
+            catch { /* silencioso — no revelar internals */ }
+
+            return Ok(new { message = "Si el correo existe en el sistema, recibirás un enlace para restablecer tu contraseña." });
+        }
+
+        // ──────────────────────────────────────────────────────────
+        // POST /api/auth/reset-password
+        // ──────────────────────────────────────────────────────────
+        [HttpPost("reset-password")]
+        [AllowAnonymous]
+        public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request?.Token) || string.IsNullOrWhiteSpace(request?.NuevoPassword))
+                return BadRequest(new { error = "Datos incompletos." });
+
+            if (!EsPasswordValido(request.NuevoPassword))
+                return BadRequest(new { error = "La contraseña debe tener mínimo 8 caracteres, una mayúscula, un número y un carácter especial." });
+
+            try
+            {
+                var cs = _cfg.GetConnectionString("DefaultConnection");
+                using var con = new SqlConnection(cs);
+
+                var prt = await con.QuerySingleOrDefaultAsync<(int Id, int UsuarioId, DateTime ExpiraEn, bool Usado)>(
+                    "SELECT Id, UsuarioId, ExpiraEn, Usado FROM dbo.password_reset_tokens WHERE Token = @Token",
+                    new { Token = request.Token });
+
+                if (prt.Id == 0)
+                    return BadRequest(new { error = "El enlace no es válido." });
+
+                if (prt.Usado)
+                    return BadRequest(new { error = "Este enlace ya fue utilizado." });
+
+                if (prt.ExpiraEn < DateTime.UtcNow)
+                    return BadRequest(new { error = "El enlace ha expirado. Solicitá uno nuevo." });
+
+                var nuevoHash = BCrypt.Net.BCrypt.HashPassword(request.NuevoPassword, workFactor: 12);
+
+                using var tx = con.BeginTransaction();
+                await con.ExecuteAsync(
+                    "UPDATE dbo.usuario SET password_hash = @Hash WHERE id = @Id",
+                    new { Hash = nuevoHash, Id = prt.UsuarioId }, tx);
+                await con.ExecuteAsync(
+                    "UPDATE dbo.password_reset_tokens SET Usado = 1 WHERE Id = @Id",
+                    new { Id = prt.Id }, tx);
+                tx.Commit();
+
+                return Ok(new { message = "Contraseña actualizada. Ya podés iniciar sesión." });
+            }
+            catch
+            {
+                return StatusCode(500, new { error = "Error interno. Intentá de nuevo." });
+            }
+        }
+
+        // ──────────────────────────────────────────────────────────
         // HELPERS
         // ──────────────────────────────────────────────────────────
         private static bool EsPasswordValido(string password)
@@ -269,5 +364,16 @@ namespace AppOdontologia.Controllers
     {
         public string PasswordActual { get; set; } = string.Empty;
         public string PasswordNuevo { get; set; } = string.Empty;
+    }
+
+    public sealed class ForgotPasswordRequest
+    {
+        public string Email { get; set; } = string.Empty;
+    }
+
+    public sealed class ResetPasswordRequest
+    {
+        public string Token { get; set; } = string.Empty;
+        public string NuevoPassword { get; set; } = string.Empty;
     }
 }

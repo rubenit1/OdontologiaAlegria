@@ -469,4 +469,59 @@ public class MailService
                 _mailSettings.Mail, toEmail, subject, htmlBody) { IsBodyHtml = true });
         }
     }
+
+    public async Task SendPasswordResetAsync(string toEmail, string usuarioNombre, string resetUrl)
+    {
+        var htmlBody = $@"
+<!DOCTYPE html>
+<html lang=""es"">
+<head><meta charset=""UTF-8""></head>
+<body style=""font-family:'Inter var',sans-serif;background:#f8fafc;margin:0;padding:0;"">
+  <table width=""100%"" cellpadding=""0"" cellspacing=""0"" style=""background:#f8fafc;padding:40px 0;"">
+    <tr><td align=""center"">
+      <table width=""520"" cellpadding=""0"" cellspacing=""0"" style=""background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08);"">
+        <tr><td style=""background:#0d47a1;padding:28px 40px;"">
+          <p style=""margin:0;font-size:18px;font-weight:700;color:#ffffff;"">Odontología Alegría</p>
+          <p style=""margin:4px 0 0;font-size:13px;color:#90caf9;"">Sistema de Gestión Dental</p>
+        </td></tr>
+        <tr><td style=""padding:36px 40px 28px;"">
+          <p style=""margin:0 0 8px;font-size:15px;color:#1e293b;"">Hola, <strong>{usuarioNombre}</strong></p>
+          <p style=""margin:0 0 24px;font-size:14px;color:#64748b;line-height:1.6;"">
+            Recibimos una solicitud para restablecer la contraseña de tu cuenta.
+            Si no fuiste vos, podés ignorar este correo — tu contraseña no cambiará.
+          </p>
+          <a href=""{resetUrl}"" style=""display:inline-block;padding:13px 28px;background:#0d47a1;color:#ffffff;font-weight:600;font-size:14px;border-radius:8px;text-decoration:none;"">
+            Restablecer contraseña
+          </a>
+          <p style=""margin:24px 0 0;font-size:12px;color:#94a3b8;"">
+            Este enlace expira en <strong>1 hora</strong> y solo puede usarse una vez.
+          </p>
+          <p style=""margin:8px 0 0;font-size:12px;color:#94a3b8;"">
+            Si el botón no funciona, copiá este enlace en tu navegador:<br>
+            <span style=""color:#0d47a1;word-break:break-all;"">{resetUrl}</span>
+          </p>
+        </td></tr>
+        <tr><td style=""background:#f1f5f9;padding:16px 40px;"">
+          <p style=""margin:0;font-size:12px;color:#94a3b8;"">Odontología Alegría · Sistema de Gestión Dental</p>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>";
+
+        var message = new MimeMessage();
+        message.From.Add(new MailboxAddress(_mailSettings.DisplayName, _mailSettings.Mail));
+        message.To.Add(MailboxAddress.Parse(toEmail));
+        message.Subject = "Restablecer contraseña — Odontología Alegría";
+        message.Body = new TextPart("html") { Text = htmlBody };
+
+        using var smtp = new MailKit.Net.Smtp.SmtpClient();
+        await smtp.ConnectAsync(_mailSettings.Host, _mailSettings.Port, MailKit.Security.SecureSocketOptions.StartTls);
+        smtp.AuthenticationMechanisms.Clear();
+        smtp.AuthenticationMechanisms.Add("LOGIN");
+        await smtp.AuthenticateAsync(_mailSettings.Mail, _mailSettings.Password);
+        await smtp.SendAsync(message);
+        await smtp.DisconnectAsync(true);
+    }
 }
