@@ -126,6 +126,8 @@ public sealed class PresupuestoController : ControllerBase
 
         var updateDto = new PresupuestoUpdateDto
         {
+            NombrePlan = presupuesto.NombrePlan,
+            Observaciones = presupuesto.Observaciones,
             EstatusPlanId = dto.EstatusPlanId
         };
 
