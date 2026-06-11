@@ -21,5 +21,11 @@ public class RecepcionCitaDto
     public int EstadoId { get; set; }
     public string EstadoNombre { get; set; } = "";
     public string? MotivoNombre { get; set; }
+    public string? NotaRecepcion { get; set; }
     public List<PreferenciaResumenDto> Preferencias { get; set; } = new();
+}
+
+public class ActualizarNotaRecepcionDto
+{
+    public string? NotaRecepcion { get; set; }
 }

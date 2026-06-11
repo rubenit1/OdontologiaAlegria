@@ -1,3 +1,4 @@
+using DTOs.Recepcion;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -15,4 +16,12 @@ public class RecepcionController : ControllerBase
     [HttpGet("hoy")]
     public async Task<IActionResult> CitasDeHoy()
         => Ok(await _repo.CitasDeHoyAsync());
+
+    // PUT /api/recepcion/{citaId}/nota — guardar nota libre de recepción para una cita
+    [HttpPut("{citaId:int}/nota")]
+    public async Task<IActionResult> ActualizarNota(int citaId, [FromBody] ActualizarNotaRecepcionDto dto)
+    {
+        await _repo.ActualizarNotaAsync(citaId, dto.NotaRecepcion?.Trim());
+        return NoContent();
+    }
 }
