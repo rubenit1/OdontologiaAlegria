@@ -19,11 +19,11 @@ public sealed class PacienteUpdateDto
 
     // llaves foraneas
 
-    public int GeneroId { get; set; }           
-    public int EstadoCivilId { get; set; }      
-    public int TipoSangreId { get; set; }       
-    public int OrigenId { get; set; }         
-    public int? ReferidoPorPacienteId { get; set; } 
-    public int SedeId { get; set; }             
+    public int GeneroId { get; set; }
+    public int? EstadoCivilId { get; set; }   // opcional
+    public int? TipoSangreId { get; set; }    // opcional
+    public int? OrigenId { get; set; }        // opcional
+    public int? ReferidoPorPacienteId { get; set; }
+    public int SedeId { get; set; }
     public bool TieneHijos { get; set; }
 }
