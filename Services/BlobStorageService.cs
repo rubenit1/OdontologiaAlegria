@@ -20,8 +20,9 @@ public sealed class BlobStorageService : IBlobStorageService
 
     public BlobStorageService(IConfiguration configuration)
     {
-        var connectionString = configuration["AzureStorage:ConnectionString"]
-            ?? throw new InvalidOperationException("Azure Storage connection string no configurada.");
+        var connectionString = configuration["AzureStorage:ConnectionString"];
+        if (string.IsNullOrWhiteSpace(connectionString))
+            throw new InvalidOperationException("Azure Storage connection string no configurada.");
 
         _containerName = configuration["AzureStorage:ContainerName"] ?? "radiografiaalegria";
 
@@ -196,4 +197,24 @@ public sealed class BlobStorageService : IBlobStorageService
 
         return blobClient.GenerateSasUri(sas).ToString();
     }
+}
+
+// Stub para entorno local sin Azure Storage configurado.
+// Los endpoints de lectura funcionan; upload/download lanzan NotSupportedException.
+public sealed class NullBlobStorageService : IBlobStorageService
+{
+    public Task<string> SubirRadiografiaAsync(IFormFile archivo, int exploracionId, string categoria)
+        => throw new NotSupportedException("Azure Blob Storage no está configurado en este entorno.");
+
+    public Task<string> ObtenerUrlTemporalAsync(string blobName)
+        => Task.FromResult(string.Empty);
+
+    public Task<(Stream Content, string ContentType)> DescargarRadiografiaAsync(string blobName)
+        => throw new NotSupportedException("Azure Blob Storage no está configurado en este entorno.");
+
+    public Task EliminarRadiografiaAsync(string blobName)
+        => Task.CompletedTask;
+
+    public Task<string> SubirBannerMarketingAsync(IFormFile archivo)
+        => throw new NotSupportedException("Azure Blob Storage no está configurado en este entorno.");
 }

@@ -201,7 +201,11 @@ builder.Services.AddScoped<OdontogramaRepo>();
 builder.Services.AddScoped<RadiografiaRepo>();
 builder.Services.AddScoped<CatalogoOdontologicoRepo>();
 builder.Services.AddScoped<MarketingRepo>();
-builder.Services.AddScoped<IBlobStorageService, BlobStorageService>();
+var blobConnStr = builder.Configuration["AzureStorage:ConnectionString"];
+if (!string.IsNullOrWhiteSpace(blobConnStr))
+    builder.Services.AddScoped<IBlobStorageService, BlobStorageService>();
+else
+    builder.Services.AddScoped<IBlobStorageService, NullBlobStorageService>();
 builder.Services.AddScoped<RefreshTokenRepo>();
 builder.Services.AddHttpClient<IGeminiService, GeminiService>();
 builder.Services.AddScoped<RecordatorioRepo>();
