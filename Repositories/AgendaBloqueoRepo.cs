@@ -1,3 +1,4 @@
+using System.Data;
 using Dapper;
 using DTOs.AgendaBloqueo;
 using Microsoft.Data.SqlClient;
@@ -14,23 +15,22 @@ public class AgendaBloqueoRepo
     {
         using var conn = new SqlConnection(_cs);
         return await conn.QueryAsync<AgendaBloqueoDto>(
-            "EXEC dbo.sp_crud_agenda_bloqueo @accion, @odontologo_id, @fecha_desde, @fecha_hasta",
+            "dbo.sp_crud_agenda_bloqueo",
             new
             {
                 accion        = "LISTAR",
                 odontologo_id = odontologoId,
                 fecha_desde   = fechaDesde,
                 fecha_hasta   = fechaHasta
-            });
+            },
+            commandType: CommandType.StoredProcedure);
     }
 
     public async Task<int> CrearAsync(CrearBloqueoDto dto, int creadoPorId)
     {
         using var conn = new SqlConnection(_cs);
         var result = await conn.QuerySingleAsync<dynamic>(
-            @"EXEC dbo.sp_crud_agenda_bloqueo
-                @accion, @odontologo_id, @sede_id, @consultorio_id,
-                @fecha_inicio, @fecha_fin, @motivo, @creado_por_id",
+            "dbo.sp_crud_agenda_bloqueo",
             new
             {
                 accion         = "CREAR",
@@ -41,7 +41,8 @@ public class AgendaBloqueoRepo
                 fecha_fin      = dto.FechaFin,
                 motivo         = dto.Motivo,
                 creado_por_id  = creadoPorId
-            });
+            },
+            commandType: CommandType.StoredProcedure);
         return (int)result.id;
     }
 
@@ -49,7 +50,8 @@ public class AgendaBloqueoRepo
     {
         using var conn = new SqlConnection(_cs);
         await conn.ExecuteAsync(
-            "EXEC dbo.sp_crud_agenda_bloqueo @accion, @id",
-            new { accion = "ELIMINAR", id });
+            "dbo.sp_crud_agenda_bloqueo",
+            new { accion = "ELIMINAR", id },
+            commandType: CommandType.StoredProcedure);
     }
 }

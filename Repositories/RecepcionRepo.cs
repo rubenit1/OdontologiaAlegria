@@ -36,7 +36,7 @@ public class RecepcionRepo
                 v.estado_id,
                 v.estado_nombre,
                 v.motivo_nombre,
-                c.nota_recepcion
+                c.nota_recepcion AS notaRecepcion
             FROM dbo.vw_cita_detalle v
             INNER JOIN dbo.cita c ON c.id = v.cita_id
             WHERE v.fecha_hora_inicio >= @hoy
