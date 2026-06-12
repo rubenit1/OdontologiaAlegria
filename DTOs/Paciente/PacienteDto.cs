@@ -40,4 +40,12 @@ public sealed class PacienteDto
     public int? SedeId { get; set; }
     public string? SedeNombre { get; set; }      // Opcion R - I
     public bool TieneHijos { get; set; }
+
+    // Menor de edad / responsable (tutor)
+    public bool EsMenor { get; set; }
+    public int? ResponsablePacienteId { get; set; }
+    public string? ResponsableNombre { get; set; }
+    public string? ResponsableDpi { get; set; }
+    public string? ResponsableTelefono { get; set; }
+    public string? ResponsableParentesco { get; set; }
 }

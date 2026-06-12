@@ -27,6 +27,20 @@ public sealed class PacientesController : ControllerBase
         return Ok(pacientes);
     }
 
+    // GET /api/pacientes/buscar-similares — detección de posibles duplicados al registrar
+    [HttpGet("buscar-similares")]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(IEnumerable<PacienteSimilarDto>))]
+    public async Task<ActionResult<IEnumerable<PacienteSimilarDto>>> BuscarSimilares(
+        [FromQuery] string? nombre, [FromQuery] string? apellido,
+        [FromQuery] string? dpi, [FromQuery] int? telefono, [FromQuery] int? excluirId)
+    {
+        if (string.IsNullOrWhiteSpace(nombre) && string.IsNullOrWhiteSpace(dpi) && (telefono ?? 0) == 0)
+            return Ok(Enumerable.Empty<PacienteSimilarDto>());
+
+        var similares = await _repo.BuscarSimilaresAsync(nombre, apellido, dpi, telefono, excluirId);
+        return Ok(similares);
+    }
+
     // GET /api/pacientes
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(IEnumerable<PacienteDto>))]

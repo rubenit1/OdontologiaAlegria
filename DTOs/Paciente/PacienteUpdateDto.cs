@@ -7,8 +7,8 @@ public sealed class PacienteUpdateDto
     public DateOnly? FechaNacimiento { get; set; }   // opcional
     public string? Dpi { get; set; }                 // opcional
     public string? Nit { get; set; }
-    public string Direccion { get; set; }
-    public string Email { get; set; }
+    public string? Direccion { get; set; }           // opcional
+    public string? Email { get; set; }
     public int Telefono { get; set; }
     public string? TelefonoSecundario { get; set; }
     public string? TelefonoTerciario { get; set; }
@@ -26,4 +26,12 @@ public sealed class PacienteUpdateDto
     public int? ReferidoPorPacienteId { get; set; }
     public int SedeId { get; set; }
     public bool TieneHijos { get; set; }
+
+    // Menor de edad / responsable (tutor)
+    public bool EsMenor { get; set; }
+    public int? ResponsablePacienteId { get; set; }
+    public string? ResponsableNombre { get; set; }
+    public string? ResponsableDpi { get; set; }
+    public string? ResponsableTelefono { get; set; }
+    public string? ResponsableParentesco { get; set; }
 }

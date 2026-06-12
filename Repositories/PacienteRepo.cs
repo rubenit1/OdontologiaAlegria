@@ -65,7 +65,13 @@ public sealed class PacienteRepo
             facebook = dto.Facebook,
             Nombre2 = dto.SegundoNombre,
             Apellido2 = dto.SegundoApellido,
-            tiene_hijos = dto.TieneHijos
+            tiene_hijos = dto.TieneHijos,
+            es_menor = dto.EsMenor,
+            responsable_paciente_id = dto.ResponsablePacienteId,
+            responsable_nombre = dto.ResponsableNombre,
+            responsable_dpi = dto.ResponsableDpi,
+            responsable_telefono = dto.ResponsableTelefono,
+            responsable_parentesco = dto.ResponsableParentesco
         };
 
         // 3. LLAMADA FLEXIBLE: Usamos CrearFlexible para manejar el resultado de 3 columnas
@@ -139,7 +145,13 @@ public sealed class PacienteRepo
             facebook = dto.Facebook,
             Nombre2 = dto.SegundoNombre,
             Apellido2 = dto.SegundoApellido,
-            tiene_hijos = dto.TieneHijos
+            tiene_hijos = dto.TieneHijos,
+            es_menor = dto.EsMenor,
+            responsable_paciente_id = dto.ResponsablePacienteId,
+            responsable_nombre = dto.ResponsableNombre,
+            responsable_dpi = dto.ResponsableDpi,
+            responsable_telefono = dto.ResponsableTelefono,
+            responsable_parentesco = dto.ResponsableParentesco
         };
 
         var pm = await conn.QueryFirstOrDefaultAsync<ProcMsg>(
@@ -177,6 +189,43 @@ public sealed class PacienteRepo
         );
 
         return pacientes;
+    }
+
+    // Detección de posibles duplicados: coincidencia por DPI, teléfono, o nombre+apellido.
+    // Protege a pacientes sin DPI (emergencias/menores) cruzando nombre+teléfono.
+    public async Task<IEnumerable<PacienteSimilarDto>> BuscarSimilaresAsync(
+        string? nombre, string? apellido, string? dpi, int? telefono, int? excluirId)
+    {
+        using var conn = new SqlConnection(_cs);
+        const string sql = @"
+            SELECT TOP 10
+                p.id AS Id,
+                LTRIM(RTRIM(p.nombre + ' ' + ISNULL(p.Nombre2,'') + ' ' + p.apellido + ' ' + ISNULL(p.Apellido2,''))) AS NombreCompleto,
+                p.dpi AS Dpi,
+                p.telefono AS Telefono,
+                p.fecha_nacimiento AS FechaNacimiento,
+                CASE
+                    WHEN @dpi IS NOT NULL AND LEN(LTRIM(RTRIM(@dpi)))>0 AND p.dpi = @dpi THEN 'Mismo DPI'
+                    WHEN @telefono IS NOT NULL AND @telefono>0 AND p.telefono = @telefono THEN 'Mismo teléfono'
+                    ELSE 'Mismo nombre'
+                END AS Motivo
+            FROM dbo.paciente p
+            WHERE p.estado = 1
+              AND (@excluirId IS NULL OR p.id <> @excluirId)
+              AND (
+                    (@dpi IS NOT NULL AND LEN(LTRIM(RTRIM(@dpi)))>0 AND p.dpi = @dpi)
+                 OR (@telefono IS NOT NULL AND @telefono>0 AND p.telefono = @telefono)
+                 OR (@nombre IS NOT NULL AND @apellido IS NOT NULL
+                     AND UPPER(LTRIM(RTRIM(p.nombre))) = UPPER(LTRIM(RTRIM(@nombre)))
+                     AND UPPER(LTRIM(RTRIM(p.apellido))) = UPPER(LTRIM(RTRIM(@apellido))))
+                  )
+            ORDER BY
+                CASE WHEN @dpi IS NOT NULL AND LEN(LTRIM(RTRIM(@dpi)))>0 AND p.dpi = @dpi THEN 0
+                     WHEN @telefono IS NOT NULL AND @telefono>0 AND p.telefono = @telefono THEN 1
+                     ELSE 2 END;";
+
+        return await conn.QueryAsync<PacienteSimilarDto>(sql,
+            new { nombre, apellido, dpi, telefono, excluirId });
     }
 
     public async Task<PacienteBusquedaDto?> ObtenerNombrePorIdAsync(int id)

@@ -10,8 +10,8 @@ public sealed class PacienteCreateDto
     public DateOnly? FechaNacimiento { get; set; }   // opcional (pacientes antiguos sin registro)
     public string? Dpi { get; set; }                 // opcional (menores de edad sin DPI)
     public string? Nit { get; set; }
-    public string Direccion { get; set; }
-    public string Email { get; set; }
+    public string? Direccion { get; set; }           // opcional (emergencias)
+    public string? Email { get; set; }
     public int Telefono { get; set; }
     public string? TelefonoSecundario { get; set; }
     public string? TelefonoTerciario { get; set; }
@@ -28,4 +28,12 @@ public sealed class PacienteCreateDto
     public int? ReferidoPorPacienteId { get; set; }
     public int SedeId { get; set; }
     public bool TieneHijos { get; set; }
+
+    // Menor de edad / responsable (tutor)
+    public bool EsMenor { get; set; }
+    public int? ResponsablePacienteId { get; set; }   // si el tutor ya es paciente
+    public string? ResponsableNombre { get; set; }
+    public string? ResponsableDpi { get; set; }
+    public string? ResponsableTelefono { get; set; }
+    public string? ResponsableParentesco { get; set; }
 }
