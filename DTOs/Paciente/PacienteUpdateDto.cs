@@ -4,8 +4,8 @@ public sealed class PacienteUpdateDto
     public string? SegundoNombre { get; set; }
     public string Apellido { get; set; }
     public string? SegundoApellido { get; set; }
-    public DateOnly FechaNacimiento { get; set; }
-    public string Dpi { get; set; }
+    public DateOnly? FechaNacimiento { get; set; }   // opcional
+    public string? Dpi { get; set; }                 // opcional
     public string? Nit { get; set; }
     public string Direccion { get; set; }
     public string Email { get; set; }

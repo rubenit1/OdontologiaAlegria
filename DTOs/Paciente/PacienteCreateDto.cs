@@ -7,8 +7,8 @@ public sealed class PacienteCreateDto
     public string? SegundoNombre { get; set; }
     public string Apellido { get; set; } = default!;
     public string? SegundoApellido { get; set; }
-    public DateOnly FechaNacimiento { get; set; }
-    public string Dpi { get; set; } = default!;
+    public DateOnly? FechaNacimiento { get; set; }   // opcional (pacientes antiguos sin registro)
+    public string? Dpi { get; set; }                 // opcional (menores de edad sin DPI)
     public string? Nit { get; set; }
     public string Direccion { get; set; }
     public string Email { get; set; }

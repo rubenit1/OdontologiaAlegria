@@ -45,7 +45,7 @@ public sealed class PacienteRepo
             id = (int?)null,
             nombre = dto.Nombre,
             apellido = dto.Apellido,
-            fecha_nacimiento = dto.FechaNacimiento.ToDateTime(TimeOnly.MinValue), // Conversión de DateOnly
+            fecha_nacimiento = dto.FechaNacimiento?.ToDateTime(TimeOnly.MinValue), // null-safe (fecha opcional)
             genero_id = dto.GeneroId,
             estado_civil_id = dto.EstadoCivilId,
             dpi = dto.Dpi,
@@ -119,7 +119,7 @@ public sealed class PacienteRepo
             id = id,
             nombre = dto.Nombre,
             apellido = dto.Apellido,
-            fecha_nacimiento = dto.FechaNacimiento.ToDateTime(TimeOnly.MinValue), // Conversión opcional
+            fecha_nacimiento = dto.FechaNacimiento?.ToDateTime(TimeOnly.MinValue), // null-safe (fecha opcional)
             genero_id = dto.GeneroId,
             estado_civil_id = dto.EstadoCivilId,
             dpi = dto.Dpi,
