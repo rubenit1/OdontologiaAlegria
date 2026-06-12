@@ -62,6 +62,18 @@ public class RecordatorioBackgroundService : BackgroundService
         string tipo)
     {
         // ── EMAIL ──────────────────────────────────────────────────────────────
+        // Registrar el dedup ANTES de enviar: si el log falla, se OMITE el envío.
+        // Esto evita loops de reenvío (un fallo persistente de log = cero correos, no infinitos).
+        try
+        {
+            await repo.LogAsync(cita.Id, tipo, "EMAIL", exitoso: true);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("No se pudo registrar el log de recordatorio {Tipo} para cita {CitaId}; se OMITE el envío para evitar reenvíos en loop: {Error}", tipo, cita.Id, ex.Message);
+            return;
+        }
+
         try
         {
             await mail.SendRecordatorioAsync(
@@ -73,13 +85,11 @@ public class RecordatorioBackgroundService : BackgroundService
                 cita.SedeNombre,
                 tipo);
 
-            await repo.LogAsync(cita.Id, tipo, "EMAIL", exitoso: true);
             _logger.LogInformation("Recordatorio {Tipo} enviado por email a cita {CitaId}", tipo, cita.Id);
         }
         catch (Exception ex)
         {
-            await repo.LogAsync(cita.Id, tipo, "EMAIL", exitoso: false, errorMsg: ex.Message[..Math.Min(500, ex.Message.Length)]);
-            _logger.LogWarning("Error enviando recordatorio {Tipo} por email a cita {CitaId}: {Error}", tipo, cita.Id, ex.Message);
+            _logger.LogWarning("Error enviando recordatorio {Tipo} a cita {CitaId} (dedup ya registrado, no se reintenta): {Error}", tipo, cita.Id, ex.Message);
         }
 
         // ── WHATSAPP (preparado — pendiente autorización Meta) ─────────────────
@@ -108,6 +118,17 @@ public class RecordatorioBackgroundService : BackgroundService
         MailService mail,
         CitaRecordatorioDto cita)
     {
+        // Registrar el dedup ANTES de enviar (mismo patrón anti-loop que EnviarAsync).
+        try
+        {
+            await repo.LogAsync(cita.Id, "SEGUIMIENTO", "EMAIL", exitoso: true);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("No se pudo registrar el log de seguimiento para cita {CitaId}; se OMITE el envío para evitar reenvíos en loop: {Error}", cita.Id, ex.Message);
+            return;
+        }
+
         try
         {
             await mail.SendSeguimientoAsync(
@@ -117,13 +138,11 @@ public class RecordatorioBackgroundService : BackgroundService
                 cita.OdontologoNombre,
                 cita.SedeNombre);
 
-            await repo.LogAsync(cita.Id, "SEGUIMIENTO", "EMAIL", exitoso: true);
             _logger.LogInformation("Seguimiento post-tratamiento enviado a cita {CitaId}", cita.Id);
         }
         catch (Exception ex)
         {
-            await repo.LogAsync(cita.Id, "SEGUIMIENTO", "EMAIL", exitoso: false, errorMsg: ex.Message[..Math.Min(500, ex.Message.Length)]);
-            _logger.LogWarning("Error enviando seguimiento a cita {CitaId}: {Error}", cita.Id, ex.Message);
+            _logger.LogWarning("Error enviando seguimiento a cita {CitaId} (dedup ya registrado, no se reintenta): {Error}", cita.Id, ex.Message);
         }
     }
 
