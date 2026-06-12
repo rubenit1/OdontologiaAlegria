@@ -41,6 +41,20 @@ public sealed class PacientesController : ControllerBase
         return Ok(similares);
     }
 
+    // POST /api/pacientes/fusionar — fusiona dos expedientes (conserva uno, absorbe el otro)
+    [HttpPost("fusionar")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult> Fusionar([FromBody] FusionarPacienteDto dto)
+    {
+        if (dto is null || dto.ConservarId <= 0 || dto.AbsorberId <= 0 || dto.ConservarId == dto.AbsorberId)
+            return BadRequest(new { mensaje = "IDs inválidos: deben ser dos pacientes distintos." });
+
+        var (ok, mensaje, codigo) = await _repo.FusionarAsync(dto.ConservarId, dto.AbsorberId);
+        if (ok) return Ok(new { mensaje });
+        return StatusCode(codigo ?? StatusCodes.Status400BadRequest, new { mensaje });
+    }
+
     // GET /api/pacientes
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(IEnumerable<PacienteDto>))]

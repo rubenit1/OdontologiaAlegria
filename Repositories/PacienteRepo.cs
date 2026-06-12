@@ -32,6 +32,17 @@ public sealed class PacienteRepo
     public PacienteRepo(IConfiguration cfg) => _cs = cfg.GetConnectionString("DefaultConnection")
         ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 
+    // Fusiona dos expedientes: reapunta todas las FK de @absorber a @conservar y borra @absorber.
+    public async Task<(bool ok, string mensaje, int? codigo)> FusionarAsync(int conservar, int absorber)
+    {
+        using var conn = new SqlConnection(_cs);
+        var pm = await conn.QueryFirstOrDefaultAsync<ProcMsg>(
+            "dbo.sp_fusionar_paciente",
+            new { conservar, absorber },
+            commandType: CommandType.StoredProcedure);
+        return Map(pm);
+    }
+
     // NOTA: El método CreateSpParams() fue eliminado.
 
     public async Task<(bool ok, string mensaje, int? id)> CrearAsync(PacienteCreateDto dto)
