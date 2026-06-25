@@ -42,10 +42,10 @@ public sealed class PacienteSeguroRepo
             new
             {
                 opcion = 'C',
-                paciente_id = dto.Paciente_Id,
-                aseguradora_id = dto.Aseguradora_Id,
-                numero_poliza = dto.Numero_Poliza,
-                titular_poliza = dto.Titular_Poliza,
+                paciente_id = dto.PacienteId,
+                aseguradora_id = dto.AseguradoraId,
+                numero_poliza = dto.NumeroPoliza,
+                titular_poliza = dto.TitularPoliza,
                 estado = dto.Estado
             },
             commandType: CommandType.StoredProcedure);
@@ -61,10 +61,10 @@ public sealed class PacienteSeguroRepo
             {
                 opcion = 'U',
                 id = id,
-                paciente_id = dto.Paciente_Id,
-                aseguradora_id = dto.Aseguradora_Id,
-                numero_poliza = dto.Numero_Poliza,
-                titular_poliza = dto.Titular_Poliza,
+                paciente_id = dto.PacienteId,
+                aseguradora_id = dto.AseguradoraId,
+                numero_poliza = dto.NumeroPoliza,
+                titular_poliza = dto.TitularPoliza,
                 estado = dto.Estado
             },
             commandType: CommandType.StoredProcedure);

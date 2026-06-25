@@ -5,22 +5,22 @@ namespace DTOs.Cita
     public class CitaDto
     {
         public int Id { get; set; }
-        public int Paciente_Id { get; set; }
-        public string? Nombre_Paciente { get; set; }
-        public int Odontologo_Id { get; set; }
-        public string? Nombre_Odontologo { get; set; }
-        public int Sede_Id { get; set; }
-        public string? Nombre_Sede { get; set; }
-        public int Consultorio_Id { get; set; }
-        public string? Nombre_Consultorio { get; set; }
-        public DateTime Fecha_Hora_Inicio { get; set; }
-        public DateTime Fecha_Hora_Fin { get; set; }
-        public int? Motivo_Id { get; set; }
-        public int Estado_Id { get; set; }
-        public string? Estado_Cita { get; set; }
+        public int PacienteId { get; set; }
+        public string? NombrePaciente { get; set; }
+        public int OdontologoId { get; set; }
+        public string? NombreOdontologo { get; set; }
+        public int SedeId { get; set; }
+        public string? NombreSede { get; set; }
+        public int ConsultorioId { get; set; }
+        public string? NombreConsultorio { get; set; }
+        public DateTime FechaHoraInicio { get; set; }
+        public DateTime FechaHoraFin { get; set; }
+        public int? MotivoId { get; set; }
+        public int EstadoId { get; set; }
+        public string? EstadoCita { get; set; }
         public string? Notas { get; set; }
-        public string? Gcal_Event_Id { get; set; }
-        public string? Estado_Seguimiento { get; set; }
-        public string? Notas_Seguimiento { get; set; }
+        public string? GcalEventId { get; set; }
+        public string? EstadoSeguimiento { get; set; }
+        public string? NotasSeguimiento { get; set; }
     }
 }

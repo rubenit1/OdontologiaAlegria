@@ -28,7 +28,7 @@ public sealed class PresupuestoController : ControllerBase
         dto.UsuarioCreadorId = usuarioId;
 
         var (ok, mensaje, codigo, id) = await _repo.CrearPresupuestoAsync(dto);
-        if (!ok) return StatusCode(codigo ?? 400, new { Mensaje = mensaje });
+        if (!ok) return StatusCode(codigo ?? 400, new { mensaje = mensaje });
         return CreatedAtAction(nameof(GetById), new { id }, new { Id = id, Mensaje = mensaje });
     }
 
@@ -43,7 +43,7 @@ public sealed class PresupuestoController : ControllerBase
     public async Task<ActionResult> GetById(int id)
     {
         var plan = await _repo.ObtenerPresupuestoAsync(id);
-        if (plan == null) return NotFound(new { Mensaje = "No encontrado" });
+        if (plan == null) return NotFound(new { mensaje = "No encontrado" });
         return Ok(plan);
     }
 
@@ -51,7 +51,7 @@ public sealed class PresupuestoController : ControllerBase
     public async Task<ActionResult> Update(int id, PresupuestoUpdateDto dto)
     {
         var (ok, mensaje, codigo) = await _repo.ActualizarPresupuestoAsync(id, dto);
-        if (!ok) return StatusCode(codigo ?? 400, new { Mensaje = mensaje });
+        if (!ok) return StatusCode(codigo ?? 400, new { mensaje = mensaje });
         return NoContent();
     }
 
@@ -60,7 +60,7 @@ public sealed class PresupuestoController : ControllerBase
     {
         //  Ya no necesita [FromQuery] int usuarioId
         var (ok, mensaje, codigo) = await _repo.DesactivarPresupuestoAsync(id, 0); // El SP no usa usuarioId en DELETE
-        if (!ok) return StatusCode(codigo ?? 400, new { Mensaje = mensaje });
+        if (!ok) return StatusCode(codigo ?? 400, new { mensaje = mensaje });
         return NoContent();
     }
 
@@ -87,7 +87,7 @@ public sealed class PresupuestoController : ControllerBase
         }
 
         var (ok, mensaje, codigo, id) = await _repo.AgregarItemAsync(dto);
-        if (!ok) return StatusCode(codigo ?? 400, new { Mensaje = mensaje });
+        if (!ok) return StatusCode(codigo ?? 400, new { mensaje = mensaje });
         return Created("", new { Id = id, Mensaje = mensaje });
     }
 
@@ -105,7 +105,7 @@ public sealed class PresupuestoController : ControllerBase
         }
 
         var (ok, mensaje, codigo) = await _repo.ActualizarItemAsync(id, dto);
-        if (!ok) return StatusCode(codigo ?? 400, new { Mensaje = mensaje });
+        if (!ok) return StatusCode(codigo ?? 400, new { mensaje = mensaje });
         return NoContent();
     }
 
@@ -113,7 +113,7 @@ public sealed class PresupuestoController : ControllerBase
     public async Task<ActionResult> RemoveItem(int id)
     {
         var (ok, mensaje, codigo) = await _repo.EliminarItemAsync(id);
-        if (!ok) return StatusCode(codigo ?? 400, new { Mensaje = mensaje });
+        if (!ok) return StatusCode(codigo ?? 400, new { mensaje = mensaje });
         return NoContent();
     }
 
@@ -122,7 +122,7 @@ public sealed class PresupuestoController : ControllerBase
     {
         var presupuesto = await _repo.ObtenerPresupuestoAsync(id);
         if (presupuesto == null)
-            return NotFound(new { Mensaje = "Presupuesto no encontrado" });
+            return NotFound(new { mensaje = "Presupuesto no encontrado" });
 
         var updateDto = new PresupuestoUpdateDto
         {
@@ -132,9 +132,9 @@ public sealed class PresupuestoController : ControllerBase
         };
 
         var (ok, mensaje, codigo) = await _repo.ActualizarPresupuestoAsync(id, updateDto);
-        if (!ok) return StatusCode(codigo ?? 400, new { Mensaje = mensaje });
+        if (!ok) return StatusCode(codigo ?? 400, new { mensaje = mensaje });
 
-        return Ok(new { Mensaje = "Estado actualizado correctamente" });
+        return Ok(new { mensaje = "Estado actualizado correctamente" });
     }
 
 }

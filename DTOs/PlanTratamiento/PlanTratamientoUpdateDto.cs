@@ -1,7 +1,7 @@
-﻿namespace DTOs.PlanTratamiento;
+namespace DTOs.PlanTratamiento;
 public sealed record PlanTratamientoUpdateDto(
-    int? Paciente_Id,
+    int? PacienteId,
     bool? Estado,
-    DateTime? Validez_Hasta,
+    DateTime? ValidezHasta,
     string? Notas
 );

@@ -88,11 +88,11 @@ public sealed class RadiografiaController : ControllerBase
             return BadRequest(ModelState);
 
         if (dto.Categoria != "Maxilar" && dto.Categoria != "Mandibula")
-            return BadRequest(new { Mensaje = "Categoría inválida. Valores permitidos: 'Maxilar' o 'Mandibula'" });
+            return BadRequest(new { mensaje = "Categoría inválida. Valores permitidos: 'Maxilar' o 'Mandibula'" });
 
         var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         if (!int.TryParse(userIdClaim, out var usuarioId))
-            return Unauthorized(new { Mensaje = "Token inválido o usuario no identificado." });
+            return Unauthorized(new { mensaje = "Token inválido o usuario no identificado." });
 
         try
         {
@@ -125,17 +125,17 @@ public sealed class RadiografiaController : ControllerBase
             await _blobService.EliminarRadiografiaAsync(blobName);
 
             if (idOrCodigo.HasValue && idOrCodigo.Value >= 400)
-                return StatusCode(idOrCodigo.Value, new { Mensaje = mensaje });
+                return StatusCode(idOrCodigo.Value, new { mensaje = mensaje });
 
-            return BadRequest(new { Mensaje = mensaje });
+            return BadRequest(new { mensaje = mensaje });
         }
         catch (ArgumentException ex)
         {
-            return BadRequest(new { Mensaje = ex.Message });
+            return BadRequest(new { mensaje = ex.Message });
         }
         catch (Exception)
         {
-            return StatusCode(500, new { Mensaje = "Error al procesar la radiografía." });
+            return StatusCode(500, new { mensaje = "Error al procesar la radiografía." });
         }
     }
 
@@ -150,16 +150,16 @@ public sealed class RadiografiaController : ControllerBase
 
         if (!string.IsNullOrWhiteSpace(dto.Categoria) &&
             dto.Categoria != "Maxilar" && dto.Categoria != "Mandibula")
-            return BadRequest(new { Mensaje = "Categoría inválida. Valores permitidos: 'Maxilar' o 'Mandibula'" });
+            return BadRequest(new { mensaje = "Categoría inválida. Valores permitidos: 'Maxilar' o 'Mandibula'" });
 
         var (ok, mensaje, codigo) = await _repo.ActualizarAsync(id, dto);
 
         if (ok) return NoContent();
 
         if (codigo == StatusCodes.Status404NotFound)
-            return NotFound(new { Mensaje = mensaje });
+            return NotFound(new { mensaje = mensaje });
 
-        return StatusCode(codigo ?? StatusCodes.Status400BadRequest, new { Mensaje = mensaje });
+        return StatusCode(codigo ?? StatusCodes.Status400BadRequest, new { mensaje = mensaje });
     }
 
     [HttpDelete("{id:int}")]
@@ -169,7 +169,7 @@ public sealed class RadiografiaController : ControllerBase
     {
         var radiografia = await _repo.ObtenerAsync(id);
         if (radiografia is null)
-            return NotFound(new { Mensaje = "Radiografía no encontrada." });
+            return NotFound(new { mensaje = "Radiografía no encontrada." });
 
         var (ok, mensaje, codigo) = await _repo.DesactivarAsync(id);
 
@@ -184,8 +184,8 @@ public sealed class RadiografiaController : ControllerBase
         }
 
         if (codigo == StatusCodes.Status404NotFound)
-            return NotFound(new { Mensaje = mensaje });
+            return NotFound(new { mensaje = mensaje });
 
-        return StatusCode(codigo ?? StatusCodes.Status400BadRequest, new { Mensaje = mensaje });
+        return StatusCode(codigo ?? StatusCodes.Status400BadRequest, new { mensaje = mensaje });
     }
 }

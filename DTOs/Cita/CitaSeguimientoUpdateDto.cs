@@ -1,5 +1,5 @@
-﻿public class CitaSeguimientoUpdateDto
+public class CitaSeguimientoUpdateDto
 {
-    public string Estado_Seguimiento { get; set; }
-    public string Notas_Seguimiento { get; set; }
+    public string EstadoSeguimiento { get; set; }
+    public string NotasSeguimiento { get; set; }
 }

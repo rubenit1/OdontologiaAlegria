@@ -31,7 +31,7 @@ public sealed class CatalogoController : ControllerBase
     public async Task<ActionResult> CreateCategoria(CategoriaCreateDto dto)
     {
         var (ok, mensaje, codigo, id) = await _repo.CrearCategoriaAsync(dto);
-        if (!ok) return StatusCode(codigo ?? 400, new { Mensaje = mensaje });
+        if (!ok) return StatusCode(codigo ?? 400, new { mensaje = mensaje });
         return Created("", new { Id = id, Mensaje = mensaje });
     }
 
@@ -39,7 +39,7 @@ public sealed class CatalogoController : ControllerBase
     public async Task<ActionResult> UpdateCategoria(int id, CategoriaUpdateDto dto)
     {
         var (ok, mensaje, codigo) = await _repo.ActualizarCategoriaAsync(id, dto);
-        if (!ok) return StatusCode(codigo ?? 400, new { Mensaje = mensaje });
+        if (!ok) return StatusCode(codigo ?? 400, new { mensaje = mensaje });
         return NoContent();
     }
 
@@ -48,7 +48,7 @@ public sealed class CatalogoController : ControllerBase
     {
         // ✅ Las categorías no necesitan usuarioId en el SP actual
         var (ok, mensaje, codigo) = await _repo.DesactivarCategoriaAsync(id);
-        if (!ok) return StatusCode(codigo ?? 400, new { Mensaje = mensaje });
+        if (!ok) return StatusCode(codigo ?? 400, new { mensaje = mensaje });
         return NoContent();
     }
 
@@ -76,7 +76,7 @@ public sealed class CatalogoController : ControllerBase
         dto.UsuarioId = usuarioId;
 
         var (ok, mensaje, codigo, id) = await _repo.CrearTratamientoAsync(dto);
-        if (!ok) return StatusCode(codigo ?? 400, new { Mensaje = mensaje });
+        if (!ok) return StatusCode(codigo ?? 400, new { mensaje = mensaje });
         return Created("", new { Id = id, Mensaje = mensaje });
     }
 
@@ -88,7 +88,7 @@ public sealed class CatalogoController : ControllerBase
         dto.UsuarioId = usuarioId;
 
         var (ok, mensaje, codigo) = await _repo.ActualizarTratamientoAsync(id, dto);
-        if (!ok) return StatusCode(codigo ?? 400, new { Mensaje = mensaje });
+        if (!ok) return StatusCode(codigo ?? 400, new { mensaje = mensaje });
         return NoContent();
     }
 
@@ -99,7 +99,7 @@ public sealed class CatalogoController : ControllerBase
         var usuarioId = this.ObtenerUsuarioId();
 
         var (ok, mensaje, codigo) = await _repo.DesactivarTratamientoAsync(id, usuarioId);
-        if (!ok) return StatusCode(codigo ?? 400, new { Mensaje = mensaje });
+        if (!ok) return StatusCode(codigo ?? 400, new { mensaje = mensaje });
         return NoContent();
     }
 }

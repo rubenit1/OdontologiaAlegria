@@ -48,7 +48,7 @@ namespace Api.Controllers
             var dto = await _repo.ObtenerAsync(id);
             if (dto is null)
             {
-                return NotFound(new { Mensaje = "Exploración clínica no encontrada." });
+                return NotFound(new { mensaje = "Exploración clínica no encontrada." });
             }
 
             return Ok(dto);
@@ -66,7 +66,7 @@ namespace Api.Controllers
             var result = await _repo.ObtenerCompletaAsync(id);
             if (result is null)
             {
-                return NotFound(new { Mensaje = "Exploración clínica no encontrada." });
+                return NotFound(new { mensaje = "Exploración clínica no encontrada." });
             }
 
             // Asignar URLs de proxy para visualización segura sin CORS
@@ -102,7 +102,7 @@ namespace Api.Controllers
             var exploracion = await _repo.ObtenerPorCitaAsync(citaId);
             if (exploracion is null)
             {
-                return NotFound(new { Mensaje = "No existe una exploración clínica para esta cita." });
+                return NotFound(new { mensaje = "No existe una exploración clínica para esta cita." });
             }
 
             return Ok(exploracion);
@@ -126,7 +126,7 @@ namespace Api.Controllers
             var userId = GetUserIdFromToken();
             if (userId is null)
             {
-                return Unauthorized(new { Mensaje = "Token de usuario inválido." });
+                return Unauthorized(new { mensaje = "Token de usuario inválido." });
             }
 
             // Ignoramos lo que venga del front y forzamos el usuario del token
@@ -138,7 +138,7 @@ namespace Api.Controllers
             if (!ok)
             {
                 var status = idOCode ?? StatusCodes.Status400BadRequest;
-                return StatusCode(status, new { Mensaje = mensaje });
+                return StatusCode(status, new { mensaje = mensaje });
             }
 
             // idOCode aquí es el ID de la exploración creada
@@ -161,14 +161,14 @@ namespace Api.Controllers
                 var userId = GetUserIdFromToken();
                 if (userId is null)
                 {
-                    return Unauthorized(new { Mensaje = "Token de usuario inválido." });
+                    return Unauthorized(new { mensaje = "Token de usuario inválido." });
                 }
 
                 var (tipo, exploracionId) = await _repo.InicializarDesdeCitaAsync(citaId, userId.Value);
 
                 if (tipo == "ERROR")
                 {
-                    return BadRequest(new { Mensaje = "No se pudo inicializar la exploración. La base de datos no devolvió un resultado válido." });
+                    return BadRequest(new { mensaje = "No se pudo inicializar la exploración. La base de datos no devolvió un resultado válido." });
                 }
 
                 return Ok(new { Tipo = tipo, ExploracionId = exploracionId });
@@ -178,9 +178,9 @@ namespace Api.Controllers
                 // Devolver el error exacto para debugging
                 return StatusCode(StatusCodes.Status500InternalServerError, new 
                 { 
-                    Mensaje = "Error crítico al inicializar exploración", 
-                    Error = ex.Message,
-                    Detalle = ex.ToString() 
+                    mensaje = "Error crítico al inicializar exploración",
+                    error = ex.Message,
+                    detalle = ex.ToString() 
                 });
             }
         }
@@ -204,7 +204,7 @@ namespace Api.Controllers
             var userId = GetUserIdFromToken();
             if (userId is null)
             {
-                return Unauthorized(new { Mensaje = "Token de usuario inválido." });
+                return Unauthorized(new { mensaje = "Token de usuario inválido." });
             }
 
             // IMPORTANTE:
@@ -221,10 +221,10 @@ namespace Api.Controllers
 
             if (codigo == StatusCodes.Status404NotFound)
             {
-                return NotFound(new { Mensaje = mensaje });
+                return NotFound(new { mensaje = mensaje });
             }
 
-            return StatusCode(codigo ?? StatusCodes.Status400BadRequest, new { Mensaje = mensaje });
+            return StatusCode(codigo ?? StatusCodes.Status400BadRequest, new { mensaje = mensaje });
         }
 
         // ==========================
@@ -241,7 +241,7 @@ namespace Api.Controllers
             var userId = GetUserIdFromToken();
             if (userId is null)
             {
-                return Unauthorized(new { Mensaje = "Token de usuario inválido." });
+                return Unauthorized(new { mensaje = "Token de usuario inválido." });
             }
 
             // Aquí ya NO recibimos DTO en el body.
@@ -254,10 +254,10 @@ namespace Api.Controllers
 
             if (codigo == StatusCodes.Status404NotFound)
             {
-                return NotFound(new { Mensaje = mensaje });
+                return NotFound(new { mensaje = mensaje });
             }
 
-            return StatusCode(codigo ?? StatusCodes.Status400BadRequest, new { Mensaje = mensaje });
+            return StatusCode(codigo ?? StatusCodes.Status400BadRequest, new { mensaje = mensaje });
         }
     }
 }

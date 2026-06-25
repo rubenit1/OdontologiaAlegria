@@ -46,14 +46,14 @@ public sealed class OdontogramaController : ControllerBase
 
         var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out int userId))
-            return Unauthorized(new { Mensaje = "Token inválido o usuario no identificado." });
+            return Unauthorized(new { mensaje = "Token inválido o usuario no identificado." });
 
         var (ok, mensaje, codigo) = await _repo.GuardarPiezaGranularAsync(dto, userId);
 
         if (ok)
-            return Ok(new { Mensaje = mensaje });
+            return Ok(new { mensaje = mensaje });
 
-        return StatusCode(codigo ?? StatusCodes.Status400BadRequest, new { Mensaje = mensaje });
+        return StatusCode(codigo ?? StatusCodes.Status400BadRequest, new { mensaje = mensaje });
     }
 
     // GET /api/odontograma/catalogo-hallazgos

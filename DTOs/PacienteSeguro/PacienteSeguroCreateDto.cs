@@ -1,11 +1,11 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace DTOs.PacienteSeguro;
 
 public sealed record PacienteSeguroCreateDto(
-    [Required] int Paciente_Id,
-    [Required] int Aseguradora_Id,
-    [Required][MaxLength(255)] string Numero_Poliza,
-    [Required][MaxLength(255)] string Titular_Poliza,
+    [Required] int PacienteId,
+    [Required] int AseguradoraId,
+    [Required][MaxLength(255)] string NumeroPoliza,
+    [Required][MaxLength(255)] string TitularPoliza,
     bool Estado = true
 );

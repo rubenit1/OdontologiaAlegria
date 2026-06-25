@@ -1,14 +1,14 @@
-﻿namespace DTOs.PlanTratamiento;
+namespace DTOs.PlanTratamiento;
 
 public sealed record PlanTratamientoDto(
     int Id,
-    int Paciente_Id,
-    string Nombre_Paciente,
-    int Creado_Por_Usuario_Id,
-    string Nombre_Usuario_Creador,
-    DateTime Fecha_Creacion,
+    int PacienteId,
+    string NombrePaciente,
+    int CreadoPorUsuarioId,
+    string NombreUsuarioCreador,
+    DateTime FechaCreacion,
     bool Estado,
-    string Estado_Descripcion,
-    DateTime? Validez_Hasta,
+    string EstadoDescripcion,
+    DateTime? ValidezHasta,
     string? Notas
 );

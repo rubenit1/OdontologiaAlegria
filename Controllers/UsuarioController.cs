@@ -54,7 +54,7 @@ public sealed class UsuariosController : ControllerBase
     {
         var (msg, code, returnedId) = await _repo.ActualizarAsync(id, dto);
 
-        // Éxito (2xx): respóndelo con el mismo estándar que manda el SP
+        // Ã‰xito (2xx): respÃ³ndelo con el mismo estÃ¡ndar que manda el SP
         if (code is >= 200 and < 300)
             return Ok(new { mensaje = msg, codigo = code, id = returnedId });
 
@@ -68,7 +68,7 @@ public sealed class UsuariosController : ControllerBase
     {
         var (msg, code, returnedId) = await _repo.DesactivarAsync(id);
 
-        // Éxito (2xx): responde con el mismo estándar que manda el SP
+        // Ã‰xito (2xx): responde con el mismo estÃ¡ndar que manda el SP
         if (code is >= 200 and < 300)
             return Ok(new { mensaje = msg, codigo = code, id = returnedId ?? id });
 

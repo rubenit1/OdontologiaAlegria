@@ -32,6 +32,7 @@ public class RecetaController : ControllerBase
         var usuario = this.ObtenerUsuarioNombre();
         return rol.Equals("Odontologo", StringComparison.OrdinalIgnoreCase)
             || rol.Equals("Odontólogo", StringComparison.OrdinalIgnoreCase)
+            || rol.Equals("Asistente", StringComparison.OrdinalIgnoreCase)
             || UsuariosExcepcion.Contains(usuario);
     }
 

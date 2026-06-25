@@ -20,7 +20,7 @@ public sealed class ConsultorioRepo
         using var conn = new SqlConnection(_cs);
         var pm = await conn.QueryFirstOrDefaultAsync<ProcMsg>(
             SP,
-            new { opcion = 'C', id = (int?)null, sede_id = dto.Sede_Id, nombre = dto.Nombre, estado = dto.Estado },
+            new { opcion = 'C', id = (int?)null, sede_id = dto.SedeId, nombre = dto.Nombre, estado = dto.Estado },
             commandType: CommandType.StoredProcedure);
         return Map(pm);
     }
@@ -60,7 +60,7 @@ public sealed class ConsultorioRepo
         using var conn = new SqlConnection(_cs);
         var pm = await conn.QueryFirstOrDefaultAsync<ProcMsg>(
             SP,
-            new { opcion = 'U', id, sede_id = dto.Sede_Id, nombre = dto.Nombre, estado = dto.Estado },
+            new { opcion = 'U', id, sede_id = dto.SedeId, nombre = dto.Nombre, estado = dto.Estado },
             commandType: CommandType.StoredProcedure);
         return Map(pm);
     }

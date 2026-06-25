@@ -119,11 +119,11 @@ public sealed class PacientesController : ControllerBase
         if (idOrCodigoError.HasValue && idOrCodigoError.Value >= 400)
         {
             // Error de Negocio o Interno (ej. 409 Conflict, 500 Server Error)
-            return StatusCode(idOrCodigoError.Value, new { Mensaje = mensaje });
+            return StatusCode(idOrCodigoError.Value, new { mensaje = mensaje });
         }
 
         // Fallo Genérico (ej. no se recibió ID del SP sin mensaje de error claro)
-        return BadRequest(new { Mensaje = mensaje });
+        return BadRequest(new { mensaje = mensaje });
     }
 
     // PUT /api/pacientes/5
@@ -143,11 +143,11 @@ public sealed class PacientesController : ControllerBase
         // Si el código es 404, devolvemos NotFound
         if (codigo == StatusCodes.Status404NotFound)
         {
-            return NotFound(new { Mensaje = mensaje });
+            return NotFound(new { mensaje = mensaje });
         }
 
         // Devolvemos el código de error de negocio devuelto (ej. 409) o 400 por defecto
-        return StatusCode(codigo ?? StatusCodes.Status400BadRequest, new { Mensaje = mensaje });
+        return StatusCode(codigo ?? StatusCodes.Status400BadRequest, new { mensaje = mensaje });
     }
 
     // DELETE /api/pacientes/5 (Borrado Lógico/Desactivación)
@@ -166,10 +166,10 @@ public sealed class PacientesController : ControllerBase
         // Si el código es 404, devolvemos NotFound
         if (codigo == StatusCodes.Status404NotFound)
         {
-            return NotFound(new { Mensaje = mensaje });
+            return NotFound(new { mensaje = mensaje });
         }
 
         // Devolvemos el código de error de negocio devuelto o 400 por defecto
-        return StatusCode(codigo ?? StatusCodes.Status400BadRequest, new { Mensaje = mensaje });
+        return StatusCode(codigo ?? StatusCodes.Status400BadRequest, new { mensaje = mensaje });
     }
 }
