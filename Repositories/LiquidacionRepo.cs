@@ -97,14 +97,24 @@ public class LiquidacionRepo
         return Map(pm);
     }
 
+    // ---- Pendientes del presupuesto del paciente ----
+    public async Task<IEnumerable<PendienteDto>> PendientesPacienteAsync(int pacienteId)
+    {
+        using var conn = new SqlConnection(_cs);
+        return await conn.QueryAsync<PendienteDto>(
+            "dbo.sp_liquidacion_pendientes_paciente",
+            new { paciente_id = pacienteId },
+            commandType: CommandType.StoredProcedure);
+    }
+
     // ---- Detalle (calcula montos en servidor) ----
-    public async Task<(bool ok, string mensaje, int? codigo)> AgregarDetalleAsync(LiquidacionDetalleSaveDto dto)
-        => await GuardarDetalleAsync("C", null, dto);
+    public async Task<(bool ok, string mensaje, int? codigo)> AgregarDetalleAsync(LiquidacionDetalleSaveDto dto, int usuarioId)
+        => await GuardarDetalleAsync("C", null, dto, usuarioId);
 
-    public async Task<(bool ok, string mensaje, int? codigo)> ActualizarDetalleAsync(int id, LiquidacionDetalleSaveDto dto)
-        => await GuardarDetalleAsync("U", id, dto);
+    public async Task<(bool ok, string mensaje, int? codigo)> ActualizarDetalleAsync(int id, LiquidacionDetalleSaveDto dto, int usuarioId)
+        => await GuardarDetalleAsync("U", id, dto, usuarioId);
 
-    private async Task<(bool ok, string mensaje, int? codigo)> GuardarDetalleAsync(string opcion, int? id, LiquidacionDetalleSaveDto dto)
+    private async Task<(bool ok, string mensaje, int? codigo)> GuardarDetalleAsync(string opcion, int? id, LiquidacionDetalleSaveDto dto, int usuarioId)
     {
         using var conn = new SqlConnection(_cs);
 
@@ -116,6 +126,28 @@ public class LiquidacionRepo
         var c = _calc.Calcular(
             dto.Valor, dto.Abono, dto.RequiereFactura, tx, cfg,
             dto.BaseHonorarioOverride, dto.MontoDoctorOverride, dto.MontoClinicaOverride);
+
+        // Integración presupuesto: al crear contra una línea del plan, se genera el pago
+        // aplicado a esa línea y se marca Realizado (sincroniza estado de cuenta + presupuesto).
+        int? pagoId = null;
+        if (opcion == "C" && dto.PlanDetalleId.HasValue)
+        {
+            var pago = await conn.QueryFirstOrDefaultAsync<ProcMsg>(
+                "dbo.sp_liquidacion_aplicar_pago",
+                new
+                {
+                    opcion = "C",
+                    plan_detalle_id = dto.PlanDetalleId,
+                    plan_id = dto.PlanTratamientoId,
+                    paciente_id = dto.PacienteId,
+                    metodo_pago_id = dto.MetodoPagoId,
+                    abono = dto.Abono,
+                    usuario_id = usuarioId
+                },
+                commandType: CommandType.StoredProcedure);
+            if (pago is { Codigo: >= 400 }) return Map(pago);
+            pagoId = pago?.PagoId;
+        }
 
         var pm = await conn.QueryFirstOrDefaultAsync<ProcMsg>(
             "dbo.sp_liquidacion_detalle",
@@ -138,7 +170,9 @@ public class LiquidacionRepo
                 monto_doctor = c.MontoDoctor,
                 monto_clinica = c.MontoClinica,
                 comision_referente = c.ComisionReferente,
-                es_manual = dto.EsManual
+                es_manual = dto.EsManual,
+                plan_detalle_id = dto.PlanDetalleId,
+                pago_id = pagoId
             },
             commandType: CommandType.StoredProcedure);
         return Map(pm);
@@ -147,6 +181,18 @@ public class LiquidacionRepo
     public async Task<(bool ok, string mensaje, int? codigo)> EliminarDetalleAsync(int id)
     {
         using var conn = new SqlConnection(_cs);
+
+        // Si la fila vino del presupuesto, revertir el pago y el estatus de la línea
+        var fila = await conn.QueryFirstOrDefaultAsync<(int? PagoId, int? PlanDetalleId)>(
+            "SELECT PagoId, PlanDetalleId FROM dbo.LiquidacionDetalle WHERE Id = @id", new { id });
+        if (fila.PagoId.HasValue)
+        {
+            await conn.ExecuteAsync(
+                "dbo.sp_liquidacion_aplicar_pago",
+                new { opcion = "D", plan_detalle_id = fila.PlanDetalleId, pago_id = fila.PagoId },
+                commandType: CommandType.StoredProcedure);
+        }
+
         var pm = await conn.QueryFirstOrDefaultAsync<ProcMsg>(
             "dbo.sp_liquidacion_detalle",
             new { opcion = "D", id },
@@ -159,6 +205,7 @@ public class LiquidacionRepo
         public string Mensaje { get; set; } = string.Empty;
         public int? Codigo { get; set; }
         public int? Id { get; set; }
+        public int? PagoId { get; set; }
     }
 
     private static (bool ok, string mensaje, int? codigo) Map(ProcMsg? pm)

@@ -42,6 +42,11 @@ public class LiquidacionController : ControllerBase
     [HttpGet("historial")]
     public async Task<IActionResult> Historial() => Ok(await _repo.HistorialAsync());
 
+    // GET /api/liquidacion/paciente/{pacienteId}/pendientes — líneas cobrables del presupuesto
+    [HttpGet("paciente/{pacienteId:int}/pendientes")]
+    public async Task<IActionResult> Pendientes(int pacienteId)
+        => Ok(await _repo.PendientesPacienteAsync(pacienteId));
+
     // GET /api/liquidacion/{id}
     [HttpGet("{id:int}")]
     public async Task<IActionResult> Obtener(int id)
@@ -65,7 +70,7 @@ public class LiquidacionController : ControllerBase
     public async Task<IActionResult> AgregarDetalle([FromBody] LiquidacionDetalleSaveDto dto)
     {
         if (!ModelState.IsValid) return BadRequest(ModelState);
-        var (ok, mensaje, codigo) = await _repo.AgregarDetalleAsync(dto);
+        var (ok, mensaje, codigo) = await _repo.AgregarDetalleAsync(dto, this.ObtenerUsuarioId());
         if (!ok) return ToHttp(codigo, mensaje);
         var liq = await _repo.ObtenerAsync(dto.LiquidacionId);
         return Ok(liq);
@@ -75,7 +80,7 @@ public class LiquidacionController : ControllerBase
     [HttpPut("detalle/{id:int}")]
     public async Task<IActionResult> ActualizarDetalle(int id, [FromBody] LiquidacionDetalleSaveDto dto)
     {
-        var (ok, mensaje, codigo) = await _repo.ActualizarDetalleAsync(id, dto);
+        var (ok, mensaje, codigo) = await _repo.ActualizarDetalleAsync(id, dto, this.ObtenerUsuarioId());
         if (!ok) return ToHttp(codigo, mensaje);
         var liq = await _repo.ObtenerAsync(dto.LiquidacionId);
         return Ok(liq);

@@ -60,6 +60,8 @@ public sealed class LiquidacionDetalleDto
     public decimal MontoClinica { get; set; }
     public decimal? ComisionReferente { get; set; }
     public bool EsManual { get; set; }
+    public int? PlanDetalleId { get; set; }
+    public int? PagoId { get; set; }
 }
 
 // Fila (request crear/editar). Los montos se calculan en el servidor.
@@ -79,6 +81,22 @@ public sealed class LiquidacionDetalleSaveDto
     public decimal? MontoDoctorOverride { get; set; }
     public decimal? MontoClinicaOverride { get; set; }
     public bool EsManual { get; set; }
+    // Integración con presupuesto: si viene, se cobra contra esta línea del plan
+    public int? PlanDetalleId { get; set; }
+    public int? PlanTratamientoId { get; set; }
+}
+
+// Línea cobrable del presupuesto del paciente
+public sealed class PendienteDto
+{
+    public int PlanDetalleId { get; set; }
+    public int PlanTratamientoId { get; set; }
+    public int? TratamientoId { get; set; }
+    public string TratamientoNombre { get; set; } = string.Empty;
+    public decimal Precio { get; set; }
+    public int? OdontologoId { get; set; }
+    public string? OdontologoNombre { get; set; }
+    public string? Estatus { get; set; }
 }
 
 // Cabecera (response)
