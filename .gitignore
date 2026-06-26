@@ -373,3 +373,4 @@ Migrations/010_BCrypt_Passwords_Migration.sql
 Migrations/011_Auth_Lockout_RefreshTokens.sql
 
 *.md
+.claude/
