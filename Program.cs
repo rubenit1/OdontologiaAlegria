@@ -231,11 +231,8 @@ builder.Services.AddScoped<RecepcionRepo>();
 builder.Services.AddScoped<AgendaBloqueoRepo>();
 builder.Services.AddScoped<EstadoCuentaRepo>();
 builder.Services.AddSingleton<EstadoCuentaPdfService>();
-// Liquidación / Cierre de caja (reemplaza CierreCaja)
-builder.Services.AddSingleton<LiquidacionCalculator>();
-builder.Services.AddScoped<OdontologoLiquidacionRepo>();
-builder.Services.AddScoped<LiquidacionRepo>();
-builder.Services.AddSingleton<LiquidacionPdfService>();
+builder.Services.AddScoped<CierreCajaRepo>();
+builder.Services.AddSingleton<CierreCajaPdfService>();
 
 // ====================== CONFIGURAR LÍMITE DE ARCHIVOS (10 MB) ======================
 
