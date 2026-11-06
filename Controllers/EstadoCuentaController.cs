@@ -40,8 +40,23 @@ public class EstadoCuentaController : ControllerBase
     [HttpPost("pago")]
     public async Task<IActionResult> RegistrarPago([FromBody] RegistrarPagoDto dto)
     {
-        var id = await _repo.RegistrarPagoAsync(dto, this.ObtenerUsuarioId());
-        return Ok(new { id, mensaje = "Pago registrado correctamente." });
+        if (dto.Aplicaciones is { Count: > 0 })
+        {
+            if (dto.Aplicaciones.Select(a => a.PlanDetalleId).Distinct().Count() != dto.Aplicaciones.Count)
+                return BadRequest(new { mensaje = "un tratamiento aparece dos veces en el reparto" });
+            if (dto.Aplicaciones.Sum(a => a.Monto) > dto.Monto)
+                return BadRequest(new { mensaje = "el reparto entre tratamientos supera el monto del pago" });
+        }
+
+        try
+        {
+            var id = await _repo.RegistrarPagoAsync(dto, this.ObtenerUsuarioId());
+            return Ok(new { id, mensaje = "Pago registrado correctamente." });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { mensaje = ex.Message });
+        }
     }
 
     // PUT /api/estado-cuenta/pago/{pagoId}/anular

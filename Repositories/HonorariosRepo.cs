@@ -21,36 +21,14 @@ public class HonorariosRepo
         var sedeNombre = await conn.QueryFirstOrDefaultAsync<string>(
             "SELECT nombre FROM dbo.sede WHERE id = @sedeId", new { sedeId });
 
-        var filas = (await conn.QueryAsync<HonorarioFilaRaw>(
+        using var grid = await conn.QueryMultipleAsync(
             "dbo.sp_honorarios_reporte",
             new { sede_id = sedeId, fecha = fecha.Date },
-            commandType: CommandType.StoredProcedure)).AsList();
+            commandType: CommandType.StoredProcedure);
 
-        var reporte = new HonorariosReporteDto
-        {
-            SedeId = sedeId,
-            SedeNombre = sedeNombre,
-            Fecha = fecha.Date,
-        };
+        var filas = (await grid.ReadAsync<HonorarioFilaRaw>()).AsList();
+        var ajustes = (await grid.ReadAsync<HonorarioAjusteRaw>()).AsList();
 
-        foreach (var grupo in filas.GroupBy(f => new { f.OdontologoId, f.OdontologoNombre }))
-        {
-            var doctor = new HonorarioDoctorDto
-            {
-                OdontologoId = grupo.Key.OdontologoId,
-                OdontologoNombre = grupo.Key.OdontologoNombre ?? "—",
-            };
-
-            foreach (var fila in grupo)
-                doctor.Lineas.Add(_calc.Calcular(fila));
-
-            doctor.TotalDoctor = doctor.Lineas.Sum(l => l.MontoDoctor);
-            doctor.TotalClinica = doctor.Lineas.Sum(l => l.MontoClinica);
-            reporte.Doctores.Add(doctor);
-        }
-
-        reporte.TotalGeneralDoctor = reporte.Doctores.Sum(d => d.TotalDoctor);
-        reporte.TotalGeneralClinica = reporte.Doctores.Sum(d => d.TotalClinica);
-        return reporte;
+        return _calc.Calcular(filas, ajustes, sedeId, sedeNombre, fecha);
     }
 }

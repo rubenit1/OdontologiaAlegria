@@ -1,71 +1,198 @@
 using DTOs.Honorarios;
 
-// Cálculo de honorarios por fila (solo lectura, fuente única de verdad).
-// Re-crea la lógica del Excel de Herlinda: % sobre base, IVA 12% POS al doctor,
-// monto fijo (TCR), modelos ESTANDAR / DIRECTO / REFERENTE.
+// Cálculo de honorarios del día (solo lectura, fuente única de verdad).
+// Replica el Excel de corte de caja de Herlinda (ver CONTEXTO_CAJAS.md):
 //
-// Cada fila es UN abono (pago_aplicacion) a una línea del presupuesto. El honorario
-// se calcula sobre la línea completa y se le asigna a este abono el tramo que cubre:
-// acumulado(PagadoPrevio + Abono) − acumulado(PagadoPrevio). Así, un tratamiento
-// pagado en varios abonos le genera al doctor exactamente su honorario total (sin
-// perder ni sobrar centavos), repartido entre los días de cobro, y
-// doctor + clínica = Abono (lo que entró ese día).
+//  ESTANDAR   % del doctor sobre su base ("Costo Tx y % Dra."). La base es el costo
+//             para doctor por unidad × cantidad; si la línea lleva descuento, la base
+//             es lo cobrado. Se paga COMPLETA en el primer abono de la línea.
+//  MONTO_FIJO (TCR) monto fijo al doctor por unidad, completo en el primer abono.
+//  DIRECTO    el doctor recibe el 100% de cada abono.
+//  REFERENTE  el doctor recibe el abono menos el % del referente; ese % aparece en
+//             la hoja del referente.
+//
+//  POS/tarjeta: a cada doctor se le descuenta el 12% de SU parte (el IVA queda en la
+//  clínica, que es quien paga a SAT).
+//  Ajustes (catálogo): BASE resta de la base antes del % (laboratorio), DOCTOR resta
+//  del líquido del doctor (envíos). Ambos salen del efectivo en caja.
 public sealed class HonorariosCalculator
 {
     private const decimal IVA = 0.12m;
-    private const int MetodoPos = 1;   // Pos bac → genera factura/IVA
 
-    public HonorarioLineaDto Calcular(HonorarioFilaRaw r)
+    public HonorariosReporteDto Calcular(
+        IEnumerable<HonorarioFilaRaw> filas,
+        IEnumerable<HonorarioAjusteRaw> ajustes,
+        int sedeId = 0, string? sedeNombre = null, DateTime fecha = default)
+    {
+        var reporte = new HonorariosReporteDto { SedeId = sedeId, SedeNombre = sedeNombre, Fecha = fecha.Date };
+        var grupos = new Dictionary<int, HonorarioDoctorDto>();
+
+        HonorarioDoctorDto Grupo(int? id, string? nombre)
+        {
+            var key = id ?? 0;
+            if (!grupos.TryGetValue(key, out var g))
+            {
+                g = new HonorarioDoctorDto { OdontologoId = id, OdontologoNombre = nombre ?? "Sin doctor asignado" };
+                grupos[key] = g;
+            }
+            return g;
+        }
+
+        decimal efectivoCobrado = 0;
+
+        foreach (var r in filas)
+        {
+            reporte.TotalCobrado += r.Abono;
+            if (r.EsEfectivo) efectivoCobrado += r.Abono; else reporte.TotalNoEfectivo += r.Abono;
+
+            var (linea, referente) = CalcularCobro(r);
+            Grupo(r.OdontologoId, r.OdontologoNombre).Lineas.Add(linea);
+            if (referente != null)
+                Grupo(r.ReferenteOdontologoId, r.ReferenteNombre).Lineas.Add(referente);
+        }
+
+        foreach (var a in ajustes)
+        {
+            reporte.TotalAjustes += a.Monto;
+            var (linea, referente) = CalcularAjuste(a);
+            Grupo(a.OdontologoId, a.OdontologoNombre).Lineas.Add(linea);
+            if (referente != null)
+                Grupo(a.ReferenteOdontologoId, a.ReferenteNombre).Lineas.Add(referente);
+        }
+
+        foreach (var g in grupos.Values.OrderBy(g => g.OdontologoNombre))
+        {
+            g.TotalBase = g.Lineas.Sum(l => l.BaseDoctor);
+            g.TotalIva = g.Lineas.Sum(l => l.Iva ?? 0);
+            g.TotalDoctor = g.Lineas.Sum(l => l.MontoDoctor);
+            g.TotalClinica = g.Lineas.Sum(l => l.MontoClinica);
+            reporte.Doctores.Add(g);
+        }
+
+        reporte.TotalGeneralDoctor = reporte.Doctores.Sum(d => d.TotalDoctor);
+        reporte.TotalGeneralClinica = reporte.Doctores.Sum(d => d.TotalClinica);
+        reporte.EfectivoEnCaja = efectivoCobrado - reporte.TotalGeneralDoctor - reporte.TotalAjustes;
+        return reporte;
+    }
+
+    private static decimal R(decimal v) => Math.Round(v, 2, MidpointRounding.AwayFromZero);
+
+    private static (HonorarioLineaDto linea, HonorarioLineaDto? referente) CalcularCobro(HonorarioFilaRaw r)
     {
         var linea = new HonorarioLineaDto
         {
+            Tipo = "COBRO",
             PacienteNombre = r.PacienteNombre,
             TratamientoNombre = r.TratamientoNombre,
             Valor = r.Valor,
             Abono = r.Abono,
             MetodoPago = r.MetodoPago,
         };
+        HonorarioLineaDto? lineaReferente = null;
+        var primerAbono = r.PagadoPrevio <= 0;
+        var cantidad = Math.Max(r.Cantidad, 1);
 
-        // Parte de un total de la línea que corresponde a este abono (sin valor → completo)
-        decimal Tramo(decimal total)
+        if (r.Modelo == "DIRECTO")
         {
-            if (r.Valor <= 0) return Math.Round(total, 2);
-            decimal Acum(decimal pagado) => Math.Round(total * Math.Min(pagado, r.Valor) / r.Valor, 2);
-            return Acum(r.PagadoPrevio + r.Abono) - Acum(r.PagadoPrevio);
+            linea.BaseDoctor = r.Abono;
+            linea.MontoBruto = r.Abono;
+        }
+        else if (r.Modelo == "REFERENTE")
+        {
+            var comision = R(r.Abono * (r.PorcentajeReferente ?? 0) / 100m);
+            linea.BaseDoctor = r.Abono;
+            linea.MontoBruto = r.Abono - comision;
+
+            var ivaRef = r.RequiereFactura ? R(comision * IVA) : 0m;
+            lineaReferente = new HonorarioLineaDto
+            {
+                Tipo = "REFERENTE",
+                PacienteNombre = r.PacienteNombre,
+                TratamientoNombre = r.TratamientoNombre,
+                Detalle = $"{r.PorcentajeReferente:0.##}% de {r.OdontologoNombre}",
+                Valor = r.Valor,
+                Abono = r.Abono,
+                MetodoPago = r.MetodoPago,
+                BaseDoctor = comision,
+                MontoBruto = comision,
+                Iva = r.RequiereFactura ? ivaRef : null,
+                MontoDoctor = comision - ivaRef,
+                MontoClinica = 0,
+            };
+        }
+        else if (r.TipoComision == "MONTO_FIJO")
+        {
+            linea.Detalle = "Monto fijo";
+            linea.MontoBruto = primerAbono ? R((r.TxMontoDoctor ?? 0) * cantidad) : 0m;
+        }
+        else // ESTANDAR, porcentaje
+        {
+            var baseCompleta = r.TieneDescuento || r.BaseHonorario is null
+                ? r.Valor
+                : r.BaseHonorario.Value * cantidad;
+            linea.BaseDoctor = primerAbono ? baseCompleta : 0m;
+            linea.MontoBruto = R(linea.BaseDoctor * (r.PorcentajeDoctor ?? 0) / 100m);
+            if (!primerAbono) linea.Detalle = "Honorario ya liquidado en el primer abono";
         }
 
-        var baseHon = r.BaseHonorario ?? r.Precio ?? r.Valor;
-        var requiereFactura = r.MetodoPagoId == MetodoPos;
+        var iva = r.RequiereFactura ? R(linea.MontoBruto * IVA) : 0m;
+        linea.Iva = r.RequiereFactura ? iva : null;
+        linea.MontoDoctor = linea.MontoBruto - iva;
+        linea.MontoClinica = r.Abono - linea.MontoDoctor - (lineaReferente?.MontoDoctor ?? 0);
+        return (linea, lineaReferente);
+    }
 
-        if (r.TipoComision == "MONTO_FIJO")
+    private static (HonorarioLineaDto linea, HonorarioLineaDto? referente) CalcularAjuste(HonorarioAjusteRaw a)
+    {
+        var linea = new HonorarioLineaDto
         {
-            linea.MontoDoctor = Tramo(r.TxMontoDoctor ?? 0);
-            linea.MontoClinica = r.Abono - linea.MontoDoctor;
-            return linea;
+            Tipo = "AJUSTE",
+            PacienteNombre = a.PacienteNombre,
+            TratamientoNombre = a.TratamientoNombre,
+            Detalle = string.IsNullOrWhiteSpace(a.Observacion) ? a.AjusteNombre : $"{a.AjusteNombre}: {a.Observacion}",
+            Valor = -a.Monto,
+            Abono = -a.Monto,
+        };
+        HonorarioLineaDto? lineaReferente = null;
+
+        if (a.Aplicacion == "DOCTOR")
+        {
+            // Lo absorbe completo el doctor (ej. envío Guatex)
+            linea.MontoDoctor = -a.Monto;
+            linea.MontoClinica = 0;
+            return (linea, null);
         }
 
-        switch (r.Modelo)
+        // BASE: resta antes del %; cada quien absorbe su parte (ej. laboratorio)
+        decimal parteDoctor;
+        switch (a.Modelo)
         {
             case "DIRECTO":
-                linea.MontoDoctor = r.Abono;
-                linea.MontoClinica = 0;
+                parteDoctor = a.Monto;
                 break;
-
             case "REFERENTE":
-                linea.ComisionReferente = Math.Round(r.Abono * (r.PorcentajeReferente ?? 0) / 100m, 2);
-                linea.MontoDoctor = 0;
-                linea.MontoClinica = r.Abono - linea.ComisionReferente.Value;
+                var parteRef = R(a.Monto * (a.PorcentajeReferente ?? 0) / 100m);
+                parteDoctor = a.Monto - parteRef;
+                lineaReferente = new HonorarioLineaDto
+                {
+                    Tipo = "AJUSTE",
+                    PacienteNombre = a.PacienteNombre,
+                    TratamientoNombre = a.TratamientoNombre,
+                    Detalle = $"{a.AjusteNombre} ({a.PorcentajeReferente:0.##}% de {a.OdontologoNombre})",
+                    BaseDoctor = -parteRef,
+                    MontoBruto = -parteRef,
+                    MontoDoctor = -parteRef,
+                };
                 break;
-
-            default: // ESTANDAR
-                var bruto = Tramo(baseHon * (r.PorcentajeDoctor ?? 0) / 100m);
-                var iva = requiereFactura ? Math.Round(bruto * IVA, 2) : 0m;
-                linea.Iva = requiereFactura ? iva : null;
-                linea.MontoDoctor = bruto - iva;          // el doctor absorbe el 12% de su parte
-                linea.MontoClinica = r.Abono - linea.MontoDoctor; // la clínica se queda con el resto (incl. IVA)
+            default:
+                parteDoctor = R(a.Monto * (a.PorcentajeDoctor ?? 0) / 100m);
                 break;
         }
 
-        return linea;
+        linea.BaseDoctor = -a.Monto;
+        linea.MontoBruto = -parteDoctor;
+        linea.MontoDoctor = -parteDoctor;
+        linea.MontoClinica = -a.Monto + parteDoctor + (lineaReferente is null ? 0 : -lineaReferente.MontoDoctor);
+        return (linea, lineaReferente);
     }
 }

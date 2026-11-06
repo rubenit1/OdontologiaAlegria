@@ -238,6 +238,7 @@ builder.Services.AddSingleton<CierreCajaPdfService>();
 builder.Services.AddSingleton<HonorariosCalculator>();
 builder.Services.AddScoped<HonorariosRepo>();
 builder.Services.AddSingleton<HonorariosPdfService>();
+builder.Services.AddScoped<ComisionesRepo>();
 
 // ====================== CONFIGURAR LÍMITE DE ARCHIVOS (10 MB) ======================
 

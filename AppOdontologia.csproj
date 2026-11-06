@@ -7,6 +7,13 @@
     <UserSecretsId>81b8890c-c642-422d-8bba-9cfd05edd0a1</UserSecretsId>
   </PropertyGroup>
 
+  <!-- tests/ tiene sus propios proyectos; no se compilan dentro de la API -->
+  <ItemGroup>
+    <Compile Remove="tests/**" />
+    <Content Remove="tests/**" />
+    <None Remove="tests/**" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Azure.Storage.Blobs" Version="12.27.0" />
     <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />

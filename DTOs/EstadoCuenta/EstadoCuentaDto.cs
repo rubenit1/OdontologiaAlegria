@@ -44,7 +44,11 @@ public class RegistrarPagoDto
     public int? PlanId { get; set; }
 
     // Línea del presupuesto que se está cobrando (para honorarios por doctor).
+    // Compatibilidad: un solo tratamiento. Para varios, usar Aplicaciones.
     public int? PlanDetalleId { get; set; }
+
+    // Reparto del abono entre varias líneas del presupuesto (ej. rellenos + limpieza).
+    public List<AplicacionPagoDto>? Aplicaciones { get; set; }
 
     // Sede donde se cobra (para el reporte por sede).
     public int? SedeId { get; set; }
@@ -56,4 +60,13 @@ public class RegistrarPagoDto
     public decimal Monto { get; set; }
 
     public string? ReferenciaExterna { get; set; }
+}
+
+public class AplicacionPagoDto
+{
+    [Required]
+    public int PlanDetalleId { get; set; }
+
+    [Range(0.01, 9999999)]
+    public decimal Monto { get; set; }
 }

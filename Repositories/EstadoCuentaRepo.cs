@@ -94,16 +94,29 @@ public class EstadoCuentaRepo
                     dto.Monto, dto.ReferenciaExterna, UsuarioId = usuarioId, dto.SedeId
                 }, tx);
 
-            // Si se especificó la línea del presupuesto: aplicar el pago a esa línea
-            // y marcarla Realizado (alimenta el reporte de honorarios por doctor).
-            if (dto.PlanDetalleId is int detalleId)
+            // Aplicar el pago a las líneas del presupuesto (alimenta el reporte de
+            // honorarios por doctor) y marcarlas Realizado.
+            var aplicaciones = dto.Aplicaciones is { Count: > 0 }
+                ? dto.Aplicaciones
+                : dto.PlanDetalleId is int detalleId
+                    ? new List<AplicacionPagoDto> { new() { PlanDetalleId = detalleId, Monto = dto.Monto } }
+                    : new List<AplicacionPagoDto>();
+
+            foreach (var ap in aplicaciones)
             {
-                await conn.ExecuteAsync(
-                    "INSERT INTO pago_aplicacion (pago_id, plan_detalle_id, monto_aplicado) VALUES (@pagoId, @detalleId, @monto)",
-                    new { pagoId, detalleId, monto = dto.Monto }, tx);
+                // Solo líneas activas de un presupuesto del mismo paciente
+                var insertadas = await conn.ExecuteAsync(@"
+                    INSERT INTO pago_aplicacion (pago_id, plan_detalle_id, monto_aplicado)
+                    SELECT @pagoId, pd.id, @monto
+                    FROM plan_detalle pd
+                    INNER JOIN plan_tratamiento pt ON pt.id = pd.plan_tratamiento_id
+                    WHERE pd.id = @detalleId AND pd.activo = 1 AND pt.paciente_id = @pacienteId",
+                    new { pagoId, detalleId = ap.PlanDetalleId, monto = ap.Monto, pacienteId = dto.PacienteId }, tx);
+                if (insertadas != 1)
+                    throw new InvalidOperationException("el tratamiento no pertenece a un presupuesto activo del paciente");
                 await conn.ExecuteAsync(
                     "UPDATE plan_detalle SET estatus_detalle_id = 3 WHERE id = @detalleId",  // 3 = Realizado
-                    new { detalleId }, tx);
+                    new { detalleId = ap.PlanDetalleId }, tx);
             }
 
             tx.Commit();

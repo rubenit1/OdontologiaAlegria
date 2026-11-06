@@ -1,5 +1,7 @@
--- Solo cambia la rama R: devuelve el odontólogo tratante de cada línea del presupuesto.
--- Necesario para el reporte de honorarios (sp_honorarios_reporte agrupa por medico_asignado_id).
+-- R devuelve el odontólogo tratante de cada línea (base del reporte de honorarios).
+-- C y U congelan en la línea la regla de comisión vigente (V4): la del tratamiento al
+-- crear, y la del doctor al crear o al cambiar de doctor. Así lo cotizado no cambia
+-- aunque después cambie el catálogo o el % del doctor.
 CREATE OR ALTER PROCEDURE [dbo].[sp_crud_plan_detalle]
     @opcion CHAR(1),
     @id INT = NULL,
@@ -48,6 +50,27 @@ BEGIN
 
             DECLARE @nuevo_id INT = SCOPE_IDENTITY();
 
+            -- Congelar la regla de comisión del tratamiento
+            UPDATE d
+               SET TipoComision  = ISNULL(t.TipoComision, 'PORCENTAJE'),
+                   BaseHonorario = t.BaseHonorario,
+                   MontoDoctor   = t.MontoDoctor,
+                   MontoClinica  = t.MontoClinica
+              FROM dbo.plan_detalle d
+              INNER JOIN dbo.tratamiento_catalogo t ON t.id = d.tratamiento_catalogo_id
+             WHERE d.id = @nuevo_id;
+
+            -- Congelar la regla de comisión del doctor de la línea
+            UPDATE d
+               SET ModeloComision        = ISNULL(c.Modelo, 'ESTANDAR'),
+                   PorcentajeDoctor      = c.PorcentajeDoctor,
+                   ReferenteOdontologoId = c.ReferenteOdontologoId,
+                   PorcentajeReferente   = c.PorcentajeReferente
+              FROM dbo.plan_detalle d
+              LEFT JOIN dbo.odontologo o ON o.usuario_id = d.medico_asignado_id AND o.estado = 1
+              LEFT JOIN dbo.OdontologoLiquidacion c ON c.OdontologoId = o.id AND c.Estado = 1
+             WHERE d.id = @nuevo_id;
+
             -- 4. RECALCULAR CABECERA
             EXEC sp_recalcular_plan @plan_tratamiento_id;
 
@@ -76,7 +99,9 @@ BEGIN
             IF NOT EXISTS (SELECT 1 FROM dbo.plan_detalle WHERE id = @id)
             BEGIN SELECT 'Error: No existe el detalle.' AS Mensaje, 404 AS Codigo; RETURN; END
 
-            SELECT @precio_base = precio_unitario_base, @plan_padre_id = plan_tratamiento_id
+            DECLARE @medico_anterior INT;
+            SELECT @precio_base = precio_unitario_base, @plan_padre_id = plan_tratamiento_id,
+                   @medico_anterior = medico_asignado_id
             FROM dbo.plan_detalle WHERE id = @id;
 
             UPDATE dbo.plan_detalle
@@ -91,6 +116,21 @@ BEGIN
             UPDATE dbo.plan_detalle
             SET subtotal_final = (precio_unitario_base - descuento_monto) * (1 - (descuento_porcentaje/100.0)) * cantidad
             WHERE id = @id;
+
+            -- Si cambió el doctor, la línea toma la regla del doctor nuevo
+            IF @medico_asignado_id IS NOT NULL AND @medico_asignado_id <> ISNULL(@medico_anterior, -1)
+            BEGIN
+                -- Congelar la regla de comisión del doctor de la línea
+                UPDATE d
+                   SET ModeloComision        = ISNULL(c.Modelo, 'ESTANDAR'),
+                       PorcentajeDoctor      = c.PorcentajeDoctor,
+                       ReferenteOdontologoId = c.ReferenteOdontologoId,
+                       PorcentajeReferente   = c.PorcentajeReferente
+                  FROM dbo.plan_detalle d
+                  LEFT JOIN dbo.odontologo o ON o.usuario_id = d.medico_asignado_id AND o.estado = 1
+                  LEFT JOIN dbo.OdontologoLiquidacion c ON c.OdontologoId = o.id AND c.Estado = 1
+                 WHERE d.id = @id;
+            END
 
             EXEC sp_recalcular_plan @plan_padre_id;
 
