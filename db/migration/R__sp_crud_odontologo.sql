@@ -46,7 +46,8 @@ BEGIN
         ELSE IF @opcion = 'R'
         BEGIN
             SELECT 
-                o.id, 
+                o.id,
+                o.usuario_id,   -- lo usa el presupuesto: plan_detalle.medico_asignado_id = usuario.id 
                 o.nombre, 
                 o.apellido, 
                 o.matricula, 
