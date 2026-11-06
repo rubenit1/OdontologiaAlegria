@@ -374,3 +374,9 @@ Migrations/011_Auth_Lockout_RefreshTokens.sql
 
 *.md
 .claude/
+
+# Flyway: las migraciones de BD SÍ se versionan (excepción a *.sql y *.md de arriba).
+# Ver db/README.md. No incluye credenciales: la contraseña va en FLYWAY_PASSWORD.
+!db/**/*.sql
+!db/flyway.conf
+!db/README.md
