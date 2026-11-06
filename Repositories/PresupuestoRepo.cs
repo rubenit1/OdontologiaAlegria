@@ -108,7 +108,8 @@ public sealed class PresupuestoRepo
             descuento_porcentaje = dto.DescuentoPorcentaje,
             descuento_monto = dto.DescuentoMonto,
             estatus_detalle_id = dto.EstatusDetalleId,
-            usuario_autorizo_id = dto.UsuarioAutorizoId
+            usuario_autorizo_id = dto.UsuarioAutorizoId,
+            medico_asignado_id = dto.MedicoAsignadoId
         };
         var pm = await conn.QueryFirstOrDefaultAsync<ProcMsg>(SP_DETALLE, p, commandType: CommandType.StoredProcedure);
         return Map(pm);

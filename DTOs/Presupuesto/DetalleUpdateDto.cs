@@ -7,6 +7,7 @@ public sealed class DetalleUpdateDto
     public decimal? DescuentoMonto { get; set; }
     public int? EstatusDetalleId { get; set; }
     public int? UsuarioAutorizoId { get; set; }
+    public int? MedicoAsignadoId { get; set; }
 
     public int UsuarioId { get; set; } 
 

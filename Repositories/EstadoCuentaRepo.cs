@@ -75,20 +75,45 @@ public class EstadoCuentaRepo
     public async Task<int> RegistrarPagoAsync(RegistrarPagoDto dto, int usuarioId)
     {
         using var conn = new SqlConnection(_cs);
-        return await conn.ExecuteScalarAsync<int>(@"
-            INSERT INTO pago
-                (paciente_id, plan_id, metodo_pago_id, estado_pago_id,
-                 monto, fecha_pago, referencia_externa, registrado_por_usuario_id)
-            OUTPUT INSERTED.id
-            VALUES
-                (@PacienteId, @PlanId, @MetodoPagoId, @Confirmado,
-                 @Monto, GETDATE(), @ReferenciaExterna, @UsuarioId)",
-            new
+        await conn.OpenAsync();
+        using var tx = conn.BeginTransaction();
+        try
+        {
+            var pagoId = await conn.ExecuteScalarAsync<int>(@"
+                INSERT INTO pago
+                    (paciente_id, plan_id, metodo_pago_id, estado_pago_id,
+                     monto, fecha_pago, referencia_externa, registrado_por_usuario_id, SedeId)
+                OUTPUT INSERTED.id
+                VALUES
+                    (@PacienteId, @PlanId, @MetodoPagoId, @Confirmado,
+                     @Monto, GETDATE(), @ReferenciaExterna, @UsuarioId, @SedeId)",
+                new
+                {
+                    dto.PacienteId, dto.PlanId, dto.MetodoPagoId,
+                    Confirmado = EstadoPagoConfirmado,
+                    dto.Monto, dto.ReferenciaExterna, UsuarioId = usuarioId, dto.SedeId
+                }, tx);
+
+            // Si se especificó la línea del presupuesto: aplicar el pago a esa línea
+            // y marcarla Realizado (alimenta el reporte de honorarios por doctor).
+            if (dto.PlanDetalleId is int detalleId)
             {
-                dto.PacienteId, dto.PlanId, dto.MetodoPagoId,
-                Confirmado = EstadoPagoConfirmado,
-                dto.Monto, dto.ReferenciaExterna, UsuarioId = usuarioId
-            });
+                await conn.ExecuteAsync(
+                    "INSERT INTO pago_aplicacion (pago_id, plan_detalle_id, monto_aplicado) VALUES (@pagoId, @detalleId, @monto)",
+                    new { pagoId, detalleId, monto = dto.Monto }, tx);
+                await conn.ExecuteAsync(
+                    "UPDATE plan_detalle SET estatus_detalle_id = 3 WHERE id = @detalleId",  // 3 = Realizado
+                    new { detalleId }, tx);
+            }
+
+            tx.Commit();
+            return pagoId;
+        }
+        catch
+        {
+            tx.Rollback();
+            throw;
+        }
     }
 
     public async Task<bool> AnularPagoAsync(int pagoId)

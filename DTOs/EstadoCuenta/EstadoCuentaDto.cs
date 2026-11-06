@@ -43,6 +43,12 @@ public class RegistrarPagoDto
 
     public int? PlanId { get; set; }
 
+    // Línea del presupuesto que se está cobrando (para honorarios por doctor).
+    public int? PlanDetalleId { get; set; }
+
+    // Sede donde se cobra (para el reporte por sede).
+    public int? SedeId { get; set; }
+
     [Required]
     public int MetodoPagoId { get; set; }
 

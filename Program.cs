@@ -234,6 +234,11 @@ builder.Services.AddSingleton<EstadoCuentaPdfService>();
 builder.Services.AddScoped<CierreCajaRepo>();
 builder.Services.AddSingleton<CierreCajaPdfService>();
 
+// Reporte de honorarios por doctor (solo lectura, desde los cobros)
+builder.Services.AddSingleton<HonorariosCalculator>();
+builder.Services.AddScoped<HonorariosRepo>();
+builder.Services.AddSingleton<HonorariosPdfService>();
+
 // ====================== CONFIGURAR LÍMITE DE ARCHIVOS (10 MB) ======================
 
 builder.Services.Configure<FormOptions>(options =>

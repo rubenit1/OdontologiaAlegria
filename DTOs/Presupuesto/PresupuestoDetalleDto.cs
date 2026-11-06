@@ -10,6 +10,10 @@ public sealed class PresupuestoDetalleDto
     public decimal SubtotalFinal { get; set; }
     public string EstatusNombre { get; set; } = string.Empty;
 
+    // Odontólogo tratante de la línea (usuario.id). Base del reporte de honorarios.
+    public int? MedicoAsignadoId { get; set; }
+    public string? MedicoAsignadoNombre { get; set; }
+
     // Info Descuentos
     public decimal DescuentoPorcentaje { get; set; }
     public decimal DescuentoMonto { get; set; }
