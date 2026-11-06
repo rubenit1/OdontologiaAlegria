@@ -50,7 +50,9 @@ public class RegistrarPagoDto
     // Reparto del abono entre varias líneas del presupuesto (ej. rellenos + limpieza).
     public List<AplicacionPagoDto>? Aplicaciones { get; set; }
 
-    // Sede donde se cobra (para el reporte por sede).
+    // Sede donde se cobra (para el reporte por sede y el cierre). Obligatoria:
+    // un pago sin sede no aparece en Honorarios.
+    [Required(ErrorMessage = "elige la sede"), Range(1, int.MaxValue, ErrorMessage = "elige la sede")]
     public int? SedeId { get; set; }
 
     [Required]

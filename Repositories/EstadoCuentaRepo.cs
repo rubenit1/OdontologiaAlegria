@@ -1,3 +1,4 @@
+using API.Helpers;
 using Dapper;
 using DTOs.EstadoCuenta;
 using Microsoft.Data.SqlClient;
@@ -63,6 +64,7 @@ public class EstadoCuentaRepo
             WHERE pg.paciente_id = @pacienteId
             ORDER BY pg.fecha_pago DESC, pg.id DESC",
             new { pacienteId })).AsList();
+        foreach (var p in dto.Pagos) p.FechaPago = HoraClinica.ALocal(p.FechaPago);   // se guarda en UTC
 
         dto.TotalFacturado = dto.Planes.Sum(p => p.TotalFinal);
         dto.TotalPagado    = dto.Pagos
@@ -110,10 +112,15 @@ public class EstadoCuentaRepo
                     SELECT @pagoId, pd.id, @monto
                     FROM plan_detalle pd
                     INNER JOIN plan_tratamiento pt ON pt.id = pd.plan_tratamiento_id
-                    WHERE pd.id = @detalleId AND pd.activo = 1 AND pt.paciente_id = @pacienteId",
-                    new { pagoId, detalleId = ap.PlanDetalleId, monto = ap.Monto, pacienteId = dto.PacienteId }, tx);
+                    WHERE pd.id = @detalleId AND pd.activo = 1 AND pt.paciente_id = @pacienteId
+                      -- no pagar la línea de más
+                      AND @monto <= pd.subtotal_final - ISNULL((
+                            SELECT SUM(pa.monto_aplicado) FROM pago_aplicacion pa
+                            INNER JOIN pago pg ON pg.id = pa.pago_id
+                            WHERE pa.plan_detalle_id = pd.id AND pg.estado_pago_id = @confirmado), 0)",
+                    new { pagoId, detalleId = ap.PlanDetalleId, monto = ap.Monto, pacienteId = dto.PacienteId, confirmado = EstadoPagoConfirmado }, tx);
                 if (insertadas != 1)
-                    throw new InvalidOperationException("el tratamiento no pertenece a un presupuesto activo del paciente");
+                    throw new InvalidOperationException("el tratamiento no es de un presupuesto activo del paciente o el monto supera su saldo");
                 await conn.ExecuteAsync(
                     "UPDATE plan_detalle SET estatus_detalle_id = 3 WHERE id = @detalleId",  // 3 = Realizado
                     new { detalleId = ap.PlanDetalleId }, tx);

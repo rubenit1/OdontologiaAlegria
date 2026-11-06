@@ -28,7 +28,8 @@ public class HonorariosRepo
 
         var filas = (await grid.ReadAsync<HonorarioFilaRaw>()).AsList();
         var ajustes = (await grid.ReadAsync<HonorarioAjusteRaw>()).AsList();
+        var sinAplicar = (await grid.ReadAsync<HonorarioSinAplicarRaw>()).AsList();
 
-        return _calc.Calcular(filas, ajustes, sedeId, sedeNombre, fecha);
+        return _calc.Calcular(filas, ajustes, sedeId, sedeNombre, fecha, sinAplicar);
     }
 }

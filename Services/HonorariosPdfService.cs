@@ -29,7 +29,7 @@ public class HonorariosPdfService
                 {
                     foreach (var d in rep.Doctores)
                     {
-                        col.Item().PaddingTop(8).Text($"Dr(a). {d.OdontologoNombre}").Bold().FontColor(Teal);
+                        col.Item().PaddingTop(8).Text(d.OdontologoId is null ? d.OdontologoNombre : $"Dr(a). {d.OdontologoNombre}").Bold().FontColor(Teal);
                         col.Item().Table(table =>
                         {
                             table.ColumnsDefinition(c =>
@@ -57,6 +57,7 @@ public class HonorariosPdfService
                             table.Cell().Padding(3).AlignRight().Text(Q(d.TotalClinica)).Bold().FontSize(8).FontColor(Teal);
                         });
                         // Los doctores firman de recibido su hoja del día
+                        if (d.OdontologoId is not null)
                         col.Item().PaddingTop(18).Row(r =>
                         {
                             r.RelativeItem();

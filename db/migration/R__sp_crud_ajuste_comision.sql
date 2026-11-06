@@ -22,6 +22,7 @@ BEGIN
 
     IF @opcion IN ('C','U')
     BEGIN
+        SET @nombre = LTRIM(RTRIM(@nombre));   -- el índice único compara el nombre ya recortado
         IF NULLIF(LTRIM(RTRIM(@nombre)), '') IS NULL OR @aplicacion NOT IN ('BASE','DOCTOR')
         BEGIN SELECT 'nombre y aplicacion (BASE o DOCTOR) son obligatorios.' AS Mensaje, 400 AS Codigo; RETURN; END
 

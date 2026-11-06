@@ -96,7 +96,7 @@ public sealed class PlanDetalleAjusteDto
 
 public sealed class PlanDetalleAjusteCreateDto
 {
-    [Required]
+    [Range(1, int.MaxValue, ErrorMessage = "elige el tipo de ajuste")]
     public int AjusteComisionId { get; set; }
 
     [Required, Range(0.01, 999999)]
@@ -105,7 +105,7 @@ public sealed class PlanDetalleAjusteCreateDto
     [Required]
     public DateTime Fecha { get; set; }
 
-    [Required]
+    [Range(1, int.MaxValue, ErrorMessage = "elige la sede")]
     public int SedeId { get; set; }
 
     [StringLength(255)]

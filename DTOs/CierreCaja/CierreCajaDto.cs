@@ -20,6 +20,14 @@ public class PagoDelDiaDto
     public string? ReferenciaExterna { get; set; }
 }
 
+// Lo que salió de caja para un doctor (su líquido del día, todas las sedes)
+public class SalidaDoctorDto
+{
+    public int? OdontologoId { get; set; }
+    public string OdontologoNombre { get; set; } = "";
+    public decimal Monto { get; set; }
+}
+
 // Resumen calculado del día (preview antes de cerrar)
 public class ResumenDiaDto
 {
@@ -27,7 +35,12 @@ public class ResumenDiaDto
     public bool YaCerrado { get; set; }
     public decimal TotalGeneral { get; set; }
     public int CantidadPagos { get; set; }
+    public decimal EfectivoRecibido { get; set; }
+    public decimal PagadoDoctores { get; set; }
+    public decimal PagadoAjustes { get; set; }
+    // efectivo recibido − pagado a doctores − ajustes pagados (laboratorio, envíos)
     public decimal EfectivoEsperado { get; set; }
+    public List<SalidaDoctorDto> SalidasDoctores { get; set; } = new();
     public List<DesgloseMetodoDto> Desglose { get; set; } = new();
     public List<PagoDelDiaDto> Pagos { get; set; } = new();
 }
@@ -49,6 +62,9 @@ public class CierreCajaDto
     public DateTime Fecha { get; set; }
     public decimal TotalGeneral { get; set; }
     public int CantidadPagos { get; set; }
+    public decimal? EfectivoRecibido { get; set; }   // NULL en cierres anteriores a V5
+    public decimal? PagadoDoctores { get; set; }
+    public decimal? PagadoAjustes { get; set; }
     public decimal EfectivoEsperado { get; set; }
     public decimal EfectivoContado { get; set; }
     public decimal Diferencia { get; set; }

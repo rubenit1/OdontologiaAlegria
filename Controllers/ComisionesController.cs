@@ -24,10 +24,12 @@ public sealed class ComisionesController : ControllerBase
     }
 
     // ---------- % por doctor ----------
+    [RequierePermiso("/inicio/comisiones")]
     [HttpGet("doctores")]
     public async Task<ActionResult<IEnumerable<ComisionDoctorDto>>> Doctores()
         => Ok(await _repo.ListarDoctoresAsync());
 
+    [RequierePermiso("/inicio/comisiones")]
     [HttpPut("doctores/{odontologoId:int}")]
     public async Task<ActionResult> GuardarDoctor(int odontologoId, ComisionDoctorUpdateDto dto)
     {
@@ -42,40 +44,49 @@ public sealed class ComisionesController : ControllerBase
     }
 
     // ---------- Base / monto fijo por tratamiento ----------
+    [RequierePermiso("/inicio/comisiones")]
     [HttpGet("tratamientos")]
     public async Task<ActionResult<IEnumerable<ComisionTratamientoDto>>> Tratamientos()
         => Ok(await _repo.ListarTratamientosAsync());
 
+    [RequierePermiso("/inicio/comisiones")]
     [HttpPut("tratamientos/{id:int}")]
     public async Task<ActionResult> GuardarTratamiento(int id, ComisionTratamientoUpdateDto dto)
         => Resultado(await _repo.GuardarTratamientoAsync(id, dto, this.ObtenerUsuarioId()));
 
     // ---------- Catálogo de ajustes ----------
+    // Lectura abierta a usuarios autenticados: el presupuesto la usa para elegir el tipo.
     [HttpGet("ajustes")]
     public async Task<ActionResult<IEnumerable<AjusteComisionDto>>> Ajustes([FromQuery] bool soloActivos = true)
         => Ok(await _repo.ListarAjustesAsync(soloActivos));
 
+    [RequierePermiso("/inicio/comisiones")]
     [HttpPost("ajustes")]
     public async Task<ActionResult> CrearAjuste(AjusteComisionSaveDto dto)
         => Resultado(await _repo.GuardarAjusteAsync(null, dto), creado: true);
 
+    [RequierePermiso("/inicio/comisiones")]
     [HttpPut("ajustes/{id:int}")]
     public async Task<ActionResult> EditarAjuste(int id, AjusteComisionSaveDto dto)
         => Resultado(await _repo.GuardarAjusteAsync(id, dto));
 
+    [RequierePermiso("/inicio/comisiones")]
     [HttpDelete("ajustes/{id:int}")]
     public async Task<ActionResult> DesactivarAjuste(int id)
         => Resultado(await _repo.DesactivarAjusteAsync(id));
 
     // ---------- Ajustes en el presupuesto del paciente ----------
+    [RequierePermiso("/inicio/presupuesto")]
     [HttpGet("presupuesto/{planTratamientoId:int}/ajustes")]
     public async Task<ActionResult<IEnumerable<PlanDetalleAjusteDto>>> AjustesPresupuesto(int planTratamientoId)
         => Ok(await _repo.ListarAjustesPresupuestoAsync(planTratamientoId));
 
+    [RequierePermiso("/inicio/presupuesto")]
     [HttpPost("lineas/{planDetalleId:int}/ajustes")]
     public async Task<ActionResult> AgregarAjusteLinea(int planDetalleId, PlanDetalleAjusteCreateDto dto)
         => Resultado(await _repo.AgregarAjusteLineaAsync(planDetalleId, dto, this.ObtenerUsuarioId()), creado: true);
 
+    [RequierePermiso("/inicio/presupuesto")]
     [HttpDelete("lineas/ajustes/{id:int}")]
     public async Task<ActionResult> AnularAjusteLinea(int id)
         => Resultado(await _repo.AnularAjusteLineaAsync(id));

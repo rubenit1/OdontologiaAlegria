@@ -82,6 +82,18 @@ public class CierreCajaPdfService
                 col.Item().PaddingBottom(6).Text("Arqueo de efectivo").Bold().FontSize(11).FontColor("#0d7377");
                 col.Item().Border(1).BorderColor("#ddd").Padding(12).Column(x =>
                 {
+                    // Desglose de salidas (cierres desde V5)
+                    if (c.EfectivoRecibido is decimal recibido)
+                    {
+                        void L(string t, decimal v) => x.Item().PaddingBottom(4).Row(r =>
+                        {
+                            r.RelativeItem().Text(t).FontSize(10);
+                            r.ConstantItem(110).AlignRight().Text($"Q {v:N2}").FontSize(10);
+                        });
+                        L("Efectivo recibido:", recibido);
+                        L("(−) Pagado a doctores:", c.PagadoDoctores ?? 0);
+                        L("(−) Ajustes pagados (laboratorio, envíos):", c.PagadoAjustes ?? 0);
+                    }
                     x.Item().Row(r =>
                     {
                         r.RelativeItem().Text("Efectivo esperado (sistema):").FontSize(10);

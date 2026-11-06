@@ -50,26 +50,29 @@ BEGIN
 
             DECLARE @nuevo_id INT = SCOPE_IDENTITY();
 
-            -- Congelar la regla de comisión del tratamiento
+            -- Congelar la regla de comisión del tratamiento, solo si ya está configurada
+            -- (base para doctor o monto fijo). Si no, la línea queda en NULL y el reporte
+            -- usa la regla vigente del catálogo como un todo (nunca mezclada).
             UPDATE d
-               SET TipoComision  = ISNULL(t.TipoComision, 'PORCENTAJE'),
+               SET TipoComision  = t.TipoComision,
                    BaseHonorario = t.BaseHonorario,
                    MontoDoctor   = t.MontoDoctor,
                    MontoClinica  = t.MontoClinica
               FROM dbo.plan_detalle d
               INNER JOIN dbo.tratamiento_catalogo t ON t.id = d.tratamiento_catalogo_id
-             WHERE d.id = @nuevo_id;
+             WHERE d.id = @nuevo_id
+               AND (t.BaseHonorario IS NOT NULL OR t.TipoComision = 'MONTO_FIJO');
 
             -- Congelar la regla de comisión del doctor de la línea
             UPDATE d
-               SET ModeloComision        = ISNULL(c.Modelo, 'ESTANDAR'),
+               SET ModeloComision        = c.Modelo,   -- NULL si el doctor no tiene config: el reporte usa la vigente
                    PorcentajeDoctor      = c.PorcentajeDoctor,
                    ReferenteOdontologoId = c.ReferenteOdontologoId,
                    PorcentajeReferente   = c.PorcentajeReferente
               FROM dbo.plan_detalle d
               LEFT JOIN dbo.odontologo o ON o.usuario_id = d.medico_asignado_id AND o.estado = 1
               LEFT JOIN dbo.OdontologoLiquidacion c ON c.OdontologoId = o.id AND c.Estado = 1
-             WHERE d.id = @nuevo_id;
+             WHERE d.id = @nuevo_id;   -- sin config deja todo en NULL (no un modelo a medias)
 
             -- 4. RECALCULAR CABECERA
             EXEC sp_recalcular_plan @plan_tratamiento_id;
@@ -85,7 +88,12 @@ BEGIN
                    e.nombre AS EstatusNombre,
                    d.medico_asignado_id AS MedicoAsignadoId,
                    CASE WHEN o.id IS NULL THEN NULL
-                        ELSE o.nombre + ' ' + ISNULL(o.apellido,'') END AS MedicoAsignadoNombre
+                        ELSE o.nombre + ' ' + ISNULL(o.apellido,'') END AS MedicoAsignadoNombre,
+                   -- abonado a la línea (pagos confirmados): el cobro sugiere el saldo, no el subtotal
+                   ISNULL((SELECT SUM(pa.monto_aplicado)
+                           FROM dbo.pago_aplicacion pa
+                           INNER JOIN dbo.pago pg ON pg.id = pa.pago_id
+                           WHERE pa.plan_detalle_id = d.id AND pg.estado_pago_id = 1), 0) AS MontoPagado
             FROM dbo.plan_detalle d
             INNER JOIN dbo.tratamiento_catalogo t ON d.tratamiento_catalogo_id = t.id
             INNER JOIN dbo.cat_estatus_detalle e ON d.estatus_detalle_id = e.id
@@ -122,7 +130,7 @@ BEGIN
             BEGIN
                 -- Congelar la regla de comisión del doctor de la línea
                 UPDATE d
-                   SET ModeloComision        = ISNULL(c.Modelo, 'ESTANDAR'),
+                   SET ModeloComision        = c.Modelo,   -- NULL si el doctor no tiene config: el reporte usa la vigente
                        PorcentajeDoctor      = c.PorcentajeDoctor,
                        ReferenteOdontologoId = c.ReferenteOdontologoId,
                        PorcentajeReferente   = c.PorcentajeReferente

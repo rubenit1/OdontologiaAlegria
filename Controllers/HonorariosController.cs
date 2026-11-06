@@ -1,9 +1,11 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using API.Helpers;
 
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
+[RequierePermiso("/inicio/honorarios")]   // lo que gana cada doctor: no para cualquier rol
 public class HonorariosController : ControllerBase
 {
     private readonly HonorariosRepo _repo;

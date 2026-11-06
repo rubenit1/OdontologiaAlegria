@@ -5,7 +5,8 @@ using DTOs.Honorarios;
 //
 //  ESTANDAR   % del doctor sobre su base ("Costo Tx y % Dra."). La base es el costo
 //             para doctor por unidad × cantidad; si la línea lleva descuento, la base
-//             es lo cobrado. Se paga COMPLETA en el primer abono de la línea.
+//             es lo cobrado (sin pasar la base de lista). Se paga COMPLETA en el
+//             primer abono de la línea.
 //  MONTO_FIJO (TCR) monto fijo al doctor por unidad, completo en el primer abono.
 //  DIRECTO    el doctor recibe el 100% de cada abono.
 //  REFERENTE  el doctor recibe el abono menos el % del referente; ese % aparece en
@@ -22,7 +23,8 @@ public sealed class HonorariosCalculator
     public HonorariosReporteDto Calcular(
         IEnumerable<HonorarioFilaRaw> filas,
         IEnumerable<HonorarioAjusteRaw> ajustes,
-        int sedeId = 0, string? sedeNombre = null, DateTime fecha = default)
+        int sedeId = 0, string? sedeNombre = null, DateTime fecha = default,
+        IEnumerable<HonorarioSinAplicarRaw>? sinAplicar = null)
     {
         var reporte = new HonorariosReporteDto { SedeId = sedeId, SedeNombre = sedeNombre, Fecha = fecha.Date };
         var grupos = new Dictionary<int, HonorarioDoctorDto>();
@@ -60,7 +62,27 @@ public sealed class HonorariosCalculator
                 Grupo(a.ReferenteOdontologoId, a.ReferenteNombre).Lineas.Add(referente);
         }
 
-        foreach (var g in grupos.Values.OrderBy(g => g.OdontologoNombre))
+        // Cobrado sin tratamiento (pago general o reparto menor al monto): todo a la clínica
+        var clinica = new HonorarioDoctorDto { OdontologoId = null, OdontologoNombre = "Clínica (cobros sin tratamiento)" };
+        foreach (var x in sinAplicar ?? Enumerable.Empty<HonorarioSinAplicarRaw>())
+        {
+            reporte.TotalCobrado += x.Monto;
+            if (x.EsEfectivo) efectivoCobrado += x.Monto; else reporte.TotalNoEfectivo += x.Monto;
+            clinica.Lineas.Add(new HonorarioLineaDto
+            {
+                Tipo = "SIN_LINEA",
+                PacienteNombre = x.PacienteNombre,
+                Detalle = "Pago sin tratamiento asignado",
+                Valor = x.Monto,
+                Abono = x.Monto,
+                MetodoPago = x.MetodoPago,
+                MontoClinica = x.Monto,
+            });
+        }
+
+        var ordenados = grupos.Values.OrderBy(g => g.OdontologoNombre).ToList();
+        if (clinica.Lineas.Count > 0) ordenados.Add(clinica);
+        foreach (var g in ordenados)
         {
             g.TotalBase = g.Lineas.Sum(l => l.BaseDoctor);
             g.TotalIva = g.Lineas.Sum(l => l.Iva ?? 0);
@@ -127,9 +149,10 @@ public sealed class HonorariosCalculator
         }
         else // ESTANDAR, porcentaje
         {
-            var baseCompleta = r.TieneDescuento || r.BaseHonorario is null
-                ? r.Valor
-                : r.BaseHonorario.Value * cantidad;
+            // Con descuento entra lo cobrado, pero nunca más que la base de la lista:
+            // el descuento no puede subirle la base al doctor.
+            var baseLista = r.BaseHonorario is null ? r.Valor : r.BaseHonorario.Value * cantidad;
+            var baseCompleta = r.TieneDescuento ? Math.Min(r.Valor, baseLista) : baseLista;
             linea.BaseDoctor = primerAbono ? baseCompleta : 0m;
             linea.MontoBruto = R(linea.BaseDoctor * (r.PorcentajeDoctor ?? 0) / 100m);
             if (!primerAbono) linea.Detalle = "Honorario ya liquidado en el primer abono";

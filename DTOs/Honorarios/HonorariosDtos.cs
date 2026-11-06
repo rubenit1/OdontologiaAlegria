@@ -50,10 +50,21 @@ public sealed class HonorarioAjusteRaw
     public decimal? PorcentajeReferente { get; set; }
 }
 
+// Parte de un pago del día que no se aplicó a ninguna línea (3er result set):
+// es de la clínica, pero cuenta en lo cobrado y en el efectivo en caja.
+public sealed class HonorarioSinAplicarRaw
+{
+    public int PagoId { get; set; }
+    public string PacienteNombre { get; set; } = string.Empty;
+    public string? MetodoPago { get; set; }
+    public bool EsEfectivo { get; set; }
+    public decimal Monto { get; set; }
+}
+
 // Fila calculada del reporte
 public sealed class HonorarioLineaDto
 {
-    public string Tipo { get; set; } = "COBRO";      // COBRO | AJUSTE | REFERENTE
+    public string Tipo { get; set; } = "COBRO";      // COBRO | AJUSTE | REFERENTE | SIN_LINEA
     public string PacienteNombre { get; set; } = string.Empty;
     public string? TratamientoNombre { get; set; }
     public string? Detalle { get; set; }

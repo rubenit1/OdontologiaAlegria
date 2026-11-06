@@ -1,6 +1,7 @@
 using Dapper;
 using DTOs.CierreCaja;
 using Microsoft.Data.SqlClient;
+using API.Helpers;
 
 public class CierreCajaRepo
 {
@@ -9,15 +10,21 @@ public class CierreCajaRepo
     private const int EstadoPagoConfirmado = 1;
     private const int MetodoEfectivo = 2;   // metodo_pago: 2 = Efectivo
 
-    public CierreCajaRepo(IConfiguration cfg)
-        => _cs = cfg.GetConnectionString("DefaultConnection")!;
+    private readonly HonorariosRepo _honorarios;
+
+    public CierreCajaRepo(IConfiguration cfg, HonorariosRepo honorarios)
+    {
+        _cs = cfg.GetConnectionString("DefaultConnection")!;
+        _honorarios = honorarios;
+    }
 
     // Resumen calculado del día (preview antes de cerrar)
     public async Task<ResumenDiaDto> ResumenDiaAsync(DateTime fecha)
     {
         using var conn = new SqlConnection(_cs);
         var dia    = fecha.Date;
-        var manana = dia.AddDays(1);
+        // fecha_pago está en UTC (GETDATE de Azure SQL): buscar el día de Guatemala
+        var (desdeUtc, hastaUtc) = HoraClinica.RangoDiaUtc(dia);
 
         var resumen = new ResumenDiaDto { Fecha = dia };
 
@@ -34,11 +41,11 @@ public class CierreCajaRepo
             FROM pago pg
             INNER JOIN metodo_pago mp ON pg.metodo_pago_id = mp.id
             WHERE pg.estado_pago_id = @confirmado
-              AND pg.fecha_pago >= @dia
-              AND pg.fecha_pago <  @manana
+              AND pg.fecha_pago >= @desdeUtc
+              AND pg.fecha_pago <  @hastaUtc
             GROUP BY mp.id, mp.nombre
             ORDER BY mp.nombre",
-            new { dia, manana, confirmado = EstadoPagoConfirmado })).AsList();
+            new { desdeUtc, hastaUtc, confirmado = EstadoPagoConfirmado })).AsList();
 
         // Lista de pagos del día
         resumen.Pagos = (await conn.QueryAsync<PagoDelDiaDto>(@"
@@ -53,16 +60,37 @@ public class CierreCajaRepo
             INNER JOIN paciente    p  ON pg.paciente_id    = p.id
             INNER JOIN metodo_pago mp ON pg.metodo_pago_id = mp.id
             WHERE pg.estado_pago_id = @confirmado
-              AND pg.fecha_pago >= @dia
-              AND pg.fecha_pago <  @manana
+              AND pg.fecha_pago >= @desdeUtc
+              AND pg.fecha_pago <  @hastaUtc
             ORDER BY pg.fecha_pago",
-            new { dia, manana, confirmado = EstadoPagoConfirmado })).AsList();
+            new { desdeUtc, hastaUtc, confirmado = EstadoPagoConfirmado })).AsList();
+        foreach (var p in resumen.Pagos) p.FechaPago = HoraClinica.ALocal(p.FechaPago);
 
         resumen.TotalGeneral     = resumen.Desglose.Sum(d => d.Total);
         resumen.CantidadPagos    = resumen.Desglose.Sum(d => d.Cantidad);
-        resumen.EfectivoEsperado = resumen.Desglose
+        resumen.EfectivoRecibido = resumen.Desglose
             .Where(d => d.MetodoPagoId == MetodoEfectivo)
             .Sum(d => d.Total);
+
+        // Salidas de caja: líquido de cada doctor y ajustes (laboratorio, envíos)
+        // del reporte de honorarios de cada sede. El IVA no sale: se queda en la clínica.
+        var sedes = await conn.QueryAsync<int>("SELECT id FROM sede WHERE estado = 1");
+        var porDoctor = new Dictionary<int, SalidaDoctorDto>();
+        foreach (var sedeId in sedes)
+        {
+            var rep = await _honorarios.ReporteAsync(sedeId, dia);
+            resumen.PagadoAjustes += rep.TotalAjustes;
+            foreach (var d in rep.Doctores.Where(d => d.TotalDoctor != 0))
+            {
+                var key = d.OdontologoId ?? 0;
+                if (!porDoctor.TryGetValue(key, out var salida))
+                    porDoctor[key] = salida = new SalidaDoctorDto { OdontologoId = d.OdontologoId, OdontologoNombre = d.OdontologoNombre };
+                salida.Monto += d.TotalDoctor;
+            }
+        }
+        resumen.SalidasDoctores = porDoctor.Values.OrderBy(s => s.OdontologoNombre).ToList();
+        resumen.PagadoDoctores = resumen.SalidasDoctores.Sum(s => s.Monto);
+        resumen.EfectivoEsperado = resumen.EfectivoRecibido - resumen.PagadoDoctores - resumen.PagadoAjustes;
 
         return resumen;
     }
@@ -80,11 +108,13 @@ public class CierreCajaRepo
         var cierreId = await conn.ExecuteScalarAsync<int>(@"
             INSERT INTO cierre_caja
                 (fecha, total_general, cantidad_pagos, efectivo_esperado,
-                 efectivo_contado, diferencia, observaciones, usuario_id)
+                 efectivo_contado, diferencia, observaciones, usuario_id,
+                 EfectivoRecibido, PagadoDoctores, PagadoAjustes)
             OUTPUT INSERTED.id
             VALUES
                 (@Fecha, @TotalGeneral, @CantidadPagos, @EfectivoEsperado,
-                 @EfectivoContado, @Diferencia, @Observaciones, @UsuarioId)",
+                 @EfectivoContado, @Diferencia, @Observaciones, @UsuarioId,
+                 @EfectivoRecibido, @PagadoDoctores, @PagadoAjustes)",
             new
             {
                 Fecha = dto.Fecha.Date,
@@ -94,7 +124,10 @@ public class CierreCajaRepo
                 dto.EfectivoContado,
                 Diferencia = diferencia,
                 dto.Observaciones,
-                UsuarioId = usuarioId
+                UsuarioId = usuarioId,
+                resumen.EfectivoRecibido,
+                resumen.PagadoDoctores,
+                resumen.PagadoAjustes
             }, tx);
 
         foreach (var d in resumen.Desglose)
@@ -112,14 +145,17 @@ public class CierreCajaRepo
     public async Task<IEnumerable<CierreCajaDto>> ListarAsync()
     {
         using var conn = new SqlConnection(_cs);
-        return await conn.QueryAsync<CierreCajaDto>(@"
+        var lista = (await conn.QueryAsync<CierreCajaDto>(@"
             SELECT
                 cc.id, cc.fecha, cc.total_general, cc.cantidad_pagos,
                 cc.efectivo_esperado, cc.efectivo_contado, cc.diferencia,
-                cc.observaciones, u.nombre_usuario AS usuario_nombre, cc.fecha_cierre
+                cc.observaciones, u.nombre_usuario AS usuario_nombre, cc.fecha_cierre,
+                cc.EfectivoRecibido, cc.PagadoDoctores, cc.PagadoAjustes
             FROM cierre_caja cc
             INNER JOIN usuario u ON cc.usuario_id = u.id
-            ORDER BY cc.fecha DESC");
+            ORDER BY cc.fecha DESC")).AsList();
+        foreach (var c in lista) c.FechaCierre = HoraClinica.ALocal(c.FechaCierre)!.Value;   // GETDATE() = UTC
+        return lista;
     }
 
     public async Task<CierreCajaDto?> ObtenerAsync(int id)
@@ -129,12 +165,14 @@ public class CierreCajaRepo
             SELECT
                 cc.id, cc.fecha, cc.total_general, cc.cantidad_pagos,
                 cc.efectivo_esperado, cc.efectivo_contado, cc.diferencia,
-                cc.observaciones, u.nombre_usuario AS usuario_nombre, cc.fecha_cierre
+                cc.observaciones, u.nombre_usuario AS usuario_nombre, cc.fecha_cierre,
+                cc.EfectivoRecibido, cc.PagadoDoctores, cc.PagadoAjustes
             FROM cierre_caja cc
             INNER JOIN usuario u ON cc.usuario_id = u.id
             WHERE cc.id = @id", new { id });
 
         if (cierre is null) return null;
+        cierre.FechaCierre = HoraClinica.ALocal(cierre.FechaCierre)!.Value;   // GETDATE() = UTC
 
         cierre.Desglose = (await conn.QueryAsync<DesgloseMetodoDto>(@"
             SELECT

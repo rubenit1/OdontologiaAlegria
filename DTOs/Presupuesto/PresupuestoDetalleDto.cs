@@ -14,6 +14,9 @@ public sealed class PresupuestoDetalleDto
     public int? MedicoAsignadoId { get; set; }
     public string? MedicoAsignadoNombre { get; set; }
 
+    // Abonado a esta línea (pagos confirmados). Saldo = SubtotalFinal − MontoPagado.
+    public decimal MontoPagado { get; set; }
+
     // Info Descuentos
     public decimal DescuentoPorcentaje { get; set; }
     public decimal DescuentoMonto { get; set; }

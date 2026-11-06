@@ -64,4 +64,10 @@ Eq("Con descuento: base = lo cobrado (300 × 40%)", c.Calcular(new[]{dl}, Array.
 var gt = new HonorarioAjusteRaw{AjusteNombre="Envío Guatex",Aplicacion="DOCTOR",Monto=51,Modelo="DIRECTO",OdontologoId=4,OdontologoNombre="Dr. José Contreras"};
 var ct = new HonorarioFilaRaw{PacienteNombre="Px orto",Valor=1345,Abono=1345,Modelo="DIRECTO",EsEfectivo=true,OdontologoId=4,OdontologoNombre="Dr. José Contreras"};
 Eq("Contreras directo 1345 − Guatex 51 (sin el IVA 24 de arriba)", c.Calcular(new[]{ct}, new[]{gt}).Doctores[0].TotalDoctor, 1294);
+// Revisión: el descuento no puede subir la base (Q375 → 5% = Q356.25 cobrado, base de lista Q325)
+var d5 = new HonorarioFilaRaw{PacienteNombre="Px",Valor=356.25m,Abono=356.25m,BaseHonorario=325,TieneDescuento=true,PorcentajeDoctor=40,EsEfectivo=true};
+Eq("Descuento chico: base = min(cobrado, lista) = 325 × 40%", c.Calcular(new[]{d5}, Array.Empty<HonorarioAjusteRaw>()).Doctores[0].TotalDoctor, 130);
+// Revisión: un pago sin tratamiento cuenta en lo cobrado y en caja, y es todo de la clínica
+var sa = c.Calcular(Array.Empty<HonorarioFilaRaw>(), Array.Empty<HonorarioAjusteRaw>(), sinAplicar: new[]{ new HonorarioSinAplicarRaw{PacienteNombre="Px",Monto=500,EsEfectivo=true} });
+Eq("Pago sin tratamiento: cobrado", sa.TotalCobrado, 500); Eq("Pago sin tratamiento: efectivo en caja", sa.EfectivoEnCaja, 500); Eq("Pago sin tratamiento: clínica", sa.TotalGeneralClinica, 500);
 Console.WriteLine(fail==0?"TODO OK":$"{fail} FALLAS"); return fail;
