@@ -1,0 +1,32 @@
+-- =====================================================================
+-- DEPLOY Honorarios: VERIFICACIÓN después de flyway migrate (SOLO LECTURA)
+-- Todo debe salir 'OK'. Ejecuta el reporte de honorarios de hoy (no escribe).
+-- =====================================================================
+SET NOCOUNT ON;
+
+SELECT 'flyway en v6' AS chequeo,
+       CASE WHEN EXISTS (SELECT 1 FROM dbo.flyway_schema_history WHERE version = '6' AND success = 1) THEN 'OK' ELSE 'FALLA' END AS resultado
+UNION ALL SELECT 'ninguna migración fallida',
+       CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.flyway_schema_history WHERE success = 0) THEN 'OK' ELSE 'FALLA' END
+UNION ALL SELECT 'tabla AjusteComision con Laboratorio y Envío',
+       CASE WHEN (SELECT COUNT(*) FROM dbo.AjusteComision WHERE Estado = 1) >= 2 THEN 'OK' ELSE 'FALLA' END
+UNION ALL SELECT 'columnas de comisión en plan_detalle',
+       CASE WHEN COL_LENGTH('dbo.plan_detalle','ModeloComision') IS NOT NULL THEN 'OK' ELSE 'FALLA' END
+UNION ALL SELECT 'columnas de salidas en cierre_caja',
+       CASE WHEN COL_LENGTH('dbo.cierre_caja','PagadoDoctores') IS NOT NULL THEN 'OK' ELSE 'FALLA' END
+UNION ALL SELECT 'un método de pago es efectivo',
+       CASE WHEN EXISTS (SELECT 1 FROM dbo.metodo_pago WHERE EsEfectivo = 1) THEN 'OK' ELSE 'FALLA' END
+UNION ALL SELECT 'algún método de pago lleva factura (POS)',
+       CASE WHEN EXISTS (SELECT 1 FROM dbo.metodo_pago WHERE RequiereFactura = 1) THEN 'OK' ELSE 'REVISAR' END
+UNION ALL SELECT 'permiso de menú Comisiones',
+       CASE WHEN EXISTS (SELECT 1 FROM dbo.Permisos WHERE Url = '/inicio/comisiones') THEN 'OK' ELSE 'FALLA' END
+UNION ALL SELECT 'sp_crud_odontologo devuelve usuario_id',
+       CASE WHEN OBJECT_DEFINITION(OBJECT_ID('dbo.sp_crud_odontologo')) LIKE '%o.usuario_id,%' THEN 'OK' ELSE 'FALLA' END;
+
+-- Marcas de métodos de pago: revisar a mano que sean correctas
+SELECT id, nombre, RequiereFactura, EsEfectivo FROM dbo.metodo_pago ORDER BY id;
+
+-- El reporte de hoy corre (3 result sets) — Guatemala = UTC-6
+DECLARE @hoy DATE = CAST(DATEADD(HOUR, -6, SYSUTCDATETIME()) AS DATE);
+DECLARE @sede INT = (SELECT TOP 1 id FROM dbo.sede WHERE estado = 1 ORDER BY id);
+EXEC dbo.sp_honorarios_reporte @sede_id = @sede, @fecha = @hoy;
