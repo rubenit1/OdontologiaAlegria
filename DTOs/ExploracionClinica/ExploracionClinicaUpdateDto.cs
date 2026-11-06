@@ -7,6 +7,15 @@ public sealed class ExploracionClinicaUpdateDto
     public string? PalpacionAtm { get; set; }
     public string? PalpacionCervicales { get; set; }
 
+    // Dolores asociados a la evaluación extraoral
+    public bool? DolorCabeza { get; set; }
+    public string? DolorCabezaObs { get; set; }
+    public bool? DolorOidos { get; set; }
+    public string? DolorOidosObs { get; set; }
+    public bool? DolorCuello { get; set; }
+    public string? DolorCuelloObs { get; set; }
+    public string? NotasExtraoral { get; set; }
+
     // Evaluación intraoral
     public string? GuiaCaninaDerecha { get; set; }
     public string? GuiaCaninaIzquierda { get; set; }
@@ -30,6 +39,9 @@ public sealed class ExploracionClinicaUpdateDto
     public bool? RequiereRehabilitacion { get; set; }
     public bool? RequiereOrtodoncia { get; set; }
     public bool? RequiereAteneo { get; set; }
+    public bool? RequiereRadiografiasComplementarias { get; set; }
+    public bool? RequiereOdontologiaGeneral { get; set; }
+    public string? NotasPlan { get; set; }
     public string? EstudiosComplementarios { get; set; }
 
     public int ModificadoPorUsuarioId { get; set; }

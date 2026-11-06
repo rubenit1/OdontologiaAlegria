@@ -49,8 +49,15 @@ public sealed class ExploracionClinicaRepo
         parameters.Add("@cita_id", dto.CitaId);
         //parameters.Add("@paciente_id", dto.PacienteId);
         parameters.Add("@palpacion_temporales_maseteros", dto.PalpacionTemporalesMaseteros);
+        parameters.Add("@dolor_cabeza", dto.DolorCabeza);
+        parameters.Add("@dolor_cabeza_obs", dto.DolorCabezaObs);
         parameters.Add("@palpacion_atm", dto.PalpacionAtm);
+        parameters.Add("@dolor_oidos", dto.DolorOidos);
+        parameters.Add("@dolor_oidos_obs", dto.DolorOidosObs);
         parameters.Add("@palpacion_cervicales", dto.PalpacionCervicales);
+        parameters.Add("@dolor_cuello", dto.DolorCuello);
+        parameters.Add("@dolor_cuello_obs", dto.DolorCuelloObs);
+        parameters.Add("@notas_extraoral", dto.NotasExtraoral);
         parameters.Add("@guia_canina_derecha", dto.GuiaCaninaDerecha);
         parameters.Add("@guia_canina_izquierda", dto.GuiaCaninaIzquierda);
         parameters.Add("@guia_anterior", dto.GuiaAnterior);
@@ -69,7 +76,10 @@ public sealed class ExploracionClinicaRepo
         parameters.Add("@requiere_rehabilitacion", dto.RequiereRehabilitacion);
         parameters.Add("@requiere_ortodoncia", dto.RequiereOrtodoncia);
         parameters.Add("@requiere_ateneo", dto.RequiereAteneo);
+        parameters.Add("@requiere_radiografias_complementarias", dto.RequiereRadiografiasComplementarias);
+        parameters.Add("@requiere_odontologia_general", dto.RequiereOdontologiaGeneral);
         parameters.Add("@estudios_complementarios", dto.EstudiosComplementarios);
+        parameters.Add("@notas_plan", dto.NotasPlan);
         parameters.Add("@creado_por_usuario_id", dto.CreadoPorUsuarioId);
 
         // Parámetro de SALIDA
@@ -182,8 +192,15 @@ public sealed class ExploracionClinicaRepo
         // Parámetros de ENTRADA
         parameters.Add("@exploracion_id", id);
         parameters.Add("@palpacion_temporales_maseteros", dto.PalpacionTemporalesMaseteros);
+        parameters.Add("@dolor_cabeza", dto.DolorCabeza);
+        parameters.Add("@dolor_cabeza_obs", dto.DolorCabezaObs);
         parameters.Add("@palpacion_atm", dto.PalpacionAtm);
+        parameters.Add("@dolor_oidos", dto.DolorOidos);
+        parameters.Add("@dolor_oidos_obs", dto.DolorOidosObs);
         parameters.Add("@palpacion_cervicales", dto.PalpacionCervicales);
+        parameters.Add("@dolor_cuello", dto.DolorCuello);
+        parameters.Add("@dolor_cuello_obs", dto.DolorCuelloObs);
+        parameters.Add("@notas_extraoral", dto.NotasExtraoral);
         parameters.Add("@guia_canina_derecha", dto.GuiaCaninaDerecha);
         parameters.Add("@guia_canina_izquierda", dto.GuiaCaninaIzquierda);
         parameters.Add("@guia_anterior", dto.GuiaAnterior);
@@ -202,7 +219,10 @@ public sealed class ExploracionClinicaRepo
         parameters.Add("@requiere_rehabilitacion", dto.RequiereRehabilitacion);
         parameters.Add("@requiere_ortodoncia", dto.RequiereOrtodoncia);
         parameters.Add("@requiere_ateneo", dto.RequiereAteneo);
+        parameters.Add("@requiere_radiografias_complementarias", dto.RequiereRadiografiasComplementarias);
+        parameters.Add("@requiere_odontologia_general", dto.RequiereOdontologiaGeneral);
         parameters.Add("@estudios_complementarios", dto.EstudiosComplementarios);
+        parameters.Add("@notas_plan", dto.NotasPlan);
 
         // Parámetro de Auditoría (El que faltaba)
         parameters.Add("@usuario_modificacion_id", dto.ModificadoPorUsuarioId);
