@@ -61,8 +61,7 @@ IF NOT EXISTS (SELECT 1 FROM dbo.pieza_dental)
            q.c
     FROM (VALUES (1),(2),(3),(4)) q(c) CROSS JOIN (VALUES (1),(2),(3),(4),(5),(6),(7),(8)) p(n)
     ORDER BY q.c, p.n;
-IF NOT EXISTS (SELECT 1 FROM dbo.superficie_dental)
-    INSERT INTO dbo.superficie_dental (nombre) VALUES ('Oclusal'),('Mesial'),('Distal'),('Vestibular'),('Lingual/Palatino');
+-- superficie_dental: va en seed_odontograma_local.sql con los IDs fijos que usa el código
 
 COMMIT TRANSACTION;
 
