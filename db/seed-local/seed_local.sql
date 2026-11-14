@@ -73,3 +73,51 @@ SELECT (SELECT id FROM dbo.rol WHERE nombre='Administrador'), p.Id FROM dbo.Perm
 
 COMMIT TRANSACTION;
 SELECT 'seed local OK' AS resultado;
+
+-- =====================================================================
+-- Usuario personal de Rubén para la BD LOCAL (rol Administrador, todos los permisos)
+--   Usuario: rubperz145  /  contraseña: Ruben-da9db9ec
+-- Idempotente: si ya existe, actualiza la contraseña y lo desbloquea.
+-- =====================================================================
+DECLARE @rolAdmin INT = (SELECT id FROM dbo.rol WHERE nombre = 'Administrador');
+IF EXISTS (SELECT 1 FROM dbo.usuario WHERE nombre_usuario = 'rubperz145')
+    UPDATE dbo.usuario SET password_hash = '$2a$12$dwp/uZxY2YeA6qhw7Z9hnOE2CcLvZimbh4.DLZpC.wbNKEdGmD6JK', rol_id = @rolAdmin, estado = 1,
+           intentos_fallidos = 0, bloqueado_hasta = NULL
+     WHERE nombre_usuario = 'rubperz145';
+ELSE
+    INSERT INTO dbo.usuario (nombre_usuario, password_hash, rol_id, email)
+    VALUES ('rubperz145', '$2a$12$dwp/uZxY2YeA6qhw7Z9hnOE2CcLvZimbh4.DLZpC.wbNKEdGmD6JK', @rolAdmin, 'rubperz145@local.test');
+
+-- Todos los permisos de menú al Administrador
+INSERT INTO dbo.Roles_Permisos (RolID, PermisosID)
+SELECT @rolAdmin, p.Id FROM dbo.Permisos p
+WHERE NOT EXISTS (SELECT 1 FROM dbo.Roles_Permisos rp WHERE rp.RolID = @rolAdmin AND rp.PermisosID = p.Id);
+
+-- =====================================================================
+-- Menú completo (16 secciones, igual que la tabla Permisos de producción)
+-- y TODOS los permisos al rol Administrador. Idempotente.
+-- =====================================================================
+INSERT INTO dbo.Permisos (PermisoNombre, Url, Icono)
+SELECT v.n, v.u, v.i FROM (VALUES
+ ('Inicio','/inicio','pi pi-home'),
+ ('Recepción','/inicio/recepcion','pi pi-desktop'),
+ ('Pacientes','/inicio/pacientes','pi pi-users'),
+ ('Citas','/inicio/citas','pi pi-calendar'),
+ ('Recetas Médicas','/inicio/recetas','pi pi-file-edit'),
+ ('Gestión de Cancelaciones','/inicio/pendientes','pi pi-phone'),
+ ('Presupuestos','/inicio/presupuesto','pi pi-file'),
+ ('Estado de Cuenta','/inicio/estado-cuenta','pi pi-wallet'),
+ ('Cierre de Caja','/inicio/cierre-caja','pi pi-dollar'),
+ ('Honorarios','/inicio/honorarios','pi pi-percentage'),
+ ('Catálogo de Tratamientos','/inicio/presupuesto/catalogo','pi pi-book'),
+ ('Catálogos','/inicio/cat','pi pi-tags'),
+ ('Odontólogos','/inicio/odontologos','pi pi-user-plus'),
+ ('Comisiones','/inicio/comisiones','pi pi-sliders-h'),
+ ('Marketing Automático','/inicio/marketing','pi pi-megaphone'),
+ ('Usuarios','/inicio/usuarios','pi pi-shield')) v(n,u,i)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.Permisos p WHERE p.Url = v.u);
+
+INSERT INTO dbo.Roles_Permisos (RolID, PermisosID)
+SELECT r.id, p.Id FROM dbo.rol r CROSS JOIN dbo.Permisos p
+WHERE r.nombre = 'Administrador'
+  AND NOT EXISTS (SELECT 1 FROM dbo.Roles_Permisos rp WHERE rp.RolID = r.id AND rp.PermisosID = p.Id);
