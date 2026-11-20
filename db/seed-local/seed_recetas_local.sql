@@ -13,7 +13,8 @@
 -- =====================================================================
 -- Freno: este seed crea usuarios con contraseña conocida. Si el servidor es
 -- Azure SQL (EngineEdition 5) o Managed Instance (8), no ejecuta nada.
-:on error exit
+-- El freno es SET NOEXEC ON (vale en sqlcmd, SSMS, Azure Data Studio y VS Code).
+-- No usar ':on error exit' aquí: fuera de sqlcmd rompe este lote y anula el freno.
 IF CAST(SERVERPROPERTY('EngineEdition') AS INT) IN (5, 8)
 BEGIN
     RAISERROR('seed_recetas_local.sql es SOLO para la BD local de Docker. No se ejecutó nada.', 16, 1);
