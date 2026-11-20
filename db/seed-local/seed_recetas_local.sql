@@ -11,6 +11,16 @@
 --   recep.prueba  rol Recepcionista
 -- No tienen menú asignado: entrar por la URL /inicio/recetas.
 -- =====================================================================
+-- Freno: este seed crea usuarios con contraseña conocida. Si el servidor es
+-- Azure SQL (EngineEdition 5) o Managed Instance (8), no ejecuta nada.
+:on error exit
+IF CAST(SERVERPROPERTY('EngineEdition') AS INT) IN (5, 8)
+BEGIN
+    RAISERROR('seed_recetas_local.sql es SOLO para la BD local de Docker. No se ejecutó nada.', 16, 1);
+    SET NOEXEC ON;
+END
+GO
+
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 BEGIN TRANSACTION;
@@ -54,3 +64,5 @@ COMMIT TRANSACTION;
 SELECT u.nombre_usuario, r.nombre AS rol FROM dbo.usuario u JOIN dbo.rol r ON r.id = u.rol_id
 WHERE u.nombre_usuario IN ('doc.prueba','asis.prueba','recep.prueba');
 SELECT id, nombre, apellido, dpi FROM dbo.paciente WHERE dpi = @dpi;
+GO
+SET NOEXEC OFF;
