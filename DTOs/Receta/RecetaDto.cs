@@ -16,6 +16,13 @@ public class RecetaDto
     public string? IndicacionesGenerales { get; set; }
     public string Estado { get; set; } = "ACTIVA";
     public string? CodigoVerificacion { get; set; }
+
+    // P11a: auditoría. Solo la ven doctores y administradores (el controller la oculta al resto).
+    // NULL en recetas anteriores a V7.
+    public string? EmitidaPorUsuario { get; set; }
+    public string? AnuladaPorUsuario { get; set; }
+    public DateTime? FechaAnulacion { get; set; }   // hora de Guatemala
+    public string? MotivoAnulacion { get; set; }
     public List<RecetaItemDto> Items { get; set; } = new();
 }
 

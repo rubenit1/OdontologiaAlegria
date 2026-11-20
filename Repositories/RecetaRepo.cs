@@ -1,3 +1,4 @@
+using API.Helpers;
 using Dapper;
 using DTOs.Receta;
 using Microsoft.Data.SqlClient;
@@ -35,7 +36,8 @@ public class RecetaRepo
     private static string GenerarCodigo()
         => Guid.NewGuid().ToString("N")[..12].ToUpperInvariant();
 
-    public async Task<int> CrearAsync(RecetaCreateDto dto)
+    // El emisor sale del token (usuarioId), nunca del formulario.
+    public async Task<int> CrearAsync(RecetaCreateDto dto, int usuarioId)
     {
         using var conn = new SqlConnection(_cs);
         await conn.OpenAsync();
@@ -58,10 +60,10 @@ public class RecetaRepo
         var codigo = GenerarCodigo();
 
         var recetaId = await conn.ExecuteScalarAsync<int>(@"
-            INSERT INTO receta (paciente_id, odontologo_id, cita_id, diagnostico, indicaciones_generales, codigo_verificacion, hash_contenido)
+            INSERT INTO receta (paciente_id, odontologo_id, cita_id, diagnostico, indicaciones_generales, codigo_verificacion, hash_contenido, EmitidaPorUsuarioId)
             OUTPUT INSERTED.id
-            VALUES (@PacienteId, @OdontologoId, @CitaId, @Diagnostico, @IndicacionesGenerales, @codigo, @hash)",
-            new { dto.PacienteId, dto.OdontologoId, dto.CitaId, dto.Diagnostico, dto.IndicacionesGenerales, codigo, hash }, tx);
+            VALUES (@PacienteId, @OdontologoId, @CitaId, @Diagnostico, @IndicacionesGenerales, @codigo, @hash, @usuarioId)",
+            new { dto.PacienteId, dto.OdontologoId, dto.CitaId, dto.Diagnostico, dto.IndicacionesGenerales, codigo, hash, usuarioId }, tx);
 
         foreach (var item in dto.Items)
         {
@@ -152,6 +154,7 @@ public class RecetaRepo
 
         var receta = await ObtenerAsync(id.Value);
         if (receta is null) return null;
+        OcultarAuditoria(receta);     // la farmacia no ve usuarios internos ni motivos
 
         var hashGuardado = await ObtenerHashAsync(receta.Id);
         var resultado = new VerificacionRecetaDto
@@ -193,13 +196,20 @@ public class RecetaRepo
                 r.diagnostico,
                 r.indicaciones_generales,
                 r.estado,
-                r.codigo_verificacion
+                r.codigo_verificacion,
+                ue.nombre_usuario             AS emitida_por_usuario,
+                ua.nombre_usuario             AS anulada_por_usuario,
+                r.FechaAnulacion              AS fecha_anulacion,
+                r.MotivoAnulacion             AS motivo_anulacion
             FROM receta r
             INNER JOIN paciente   p ON r.paciente_id   = p.id
             INNER JOIN odontologo o ON r.odontologo_id = o.id
+            LEFT  JOIN usuario    ue ON ue.id = r.EmitidaPorUsuarioId
+            LEFT  JOIN usuario    ua ON ua.id = r.AnuladaPorUsuarioId
             WHERE r.id = @id", new { id });
 
         if (receta is null) return null;
+        AjustarHora(receta);
 
         receta.Items = (await conn.QueryAsync<RecetaItemDto>(@"
             SELECT id, receta_id, medicamento_id, nombre_medicamento, dosis, frecuencia, duracion, instrucciones, orden
@@ -228,12 +238,20 @@ public class RecetaRepo
                 r.diagnostico,
                 r.indicaciones_generales,
                 r.estado,
-                r.codigo_verificacion
+                r.codigo_verificacion,
+                ue.nombre_usuario             AS emitida_por_usuario,
+                ua.nombre_usuario             AS anulada_por_usuario,
+                r.FechaAnulacion              AS fecha_anulacion,
+                r.MotivoAnulacion             AS motivo_anulacion
             FROM receta r
             INNER JOIN paciente   p ON r.paciente_id   = p.id
             INNER JOIN odontologo o ON r.odontologo_id = o.id
+            LEFT  JOIN usuario    ue ON ue.id = r.EmitidaPorUsuarioId
+            LEFT  JOIN usuario    ua ON ua.id = r.AnuladaPorUsuarioId
             WHERE r.paciente_id = @pacienteId
             ORDER BY r.created_at DESC", new { pacienteId })).AsList();
+
+        foreach (var r in recetas) AjustarHora(r);
 
         if (recetas.Count > 0)
         {
@@ -252,9 +270,32 @@ public class RecetaRepo
         return recetas;
     }
 
-    public async Task AnularAsync(int id)
+    // Anula solo si sigue ACTIVA: si ya estaba anulada no pisa quién la anuló primero.
+    // Devuelve true si anuló.
+    public async Task<bool> AnularAsync(int id, int usuarioId, string? motivo)
     {
         using var conn = new SqlConnection(_cs);
-        await conn.ExecuteAsync("UPDATE receta SET estado = 'ANULADA' WHERE id = @id", new { id });
+        var filas = await conn.ExecuteAsync(@"
+            UPDATE receta
+               SET estado = 'ANULADA',
+                   AnuladaPorUsuarioId = @usuarioId,
+                   FechaAnulacion = GETUTCDATE(),
+                   MotivoAnulacion = @motivo
+             WHERE id = @id AND estado = 'ACTIVA'", new { id, usuarioId, motivo });
+        return filas == 1;
+    }
+
+    // FechaAnulacion se guarda en UTC; se muestra en hora de Guatemala.
+    // Un solo lugar para las dos lecturas (ObtenerAsync y ListarPorPacienteAsync).
+    private static void AjustarHora(RecetaDto r) => r.FechaAnulacion = HoraClinica.ALocal(r.FechaAnulacion);
+
+    // Quita los datos de auditoría (emisor y anulación) antes de mostrar la receta
+    // a quien no debe verlos: farmacias, asistentes y recepción.
+    public static void OcultarAuditoria(RecetaDto r)
+    {
+        r.EmitidaPorUsuario = null;
+        r.AnuladaPorUsuario = null;
+        r.FechaAnulacion = null;
+        r.MotivoAnulacion = null;
     }
 }

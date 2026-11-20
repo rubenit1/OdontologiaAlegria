@@ -36,6 +36,22 @@ public class RecetaController : ControllerBase
             || UsuariosExcepcion.Contains(usuario);
     }
 
+    // P11a, decisión de Rubén (2026-11-20): quién emitió, quién anuló y el motivo
+    // solo los ven doctores y administradores. Asistentes y recepción reciben null.
+    private bool PuedeVerAuditoria()
+    {
+        var rol = this.ObtenerRol();
+        return rol.Equals("Odontologo", StringComparison.OrdinalIgnoreCase)
+            || rol.Equals("Odontólogo", StringComparison.OrdinalIgnoreCase)
+            || rol.Equals("Administrador", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private RecetaDto Filtrar(RecetaDto r)
+    {
+        if (!PuedeVerAuditoria()) RecetaRepo.OcultarAuditoria(r);
+        return r;
+    }
+
     // POST /api/receta — solo Odontólogos (y la cuenta de pruebas) emiten recetas
     [HttpPost]
     public async Task<IActionResult> Crear([FromBody] RecetaCreateDto dto)
@@ -46,7 +62,7 @@ public class RecetaController : ControllerBase
         if (dto.Items.Count == 0)
             return BadRequest(new { mensaje = "La receta debe tener al menos un medicamento." });
 
-        var id = await _repo.CrearAsync(dto);
+        var id = await _repo.CrearAsync(dto, this.ObtenerUsuarioId());
         return CreatedAtAction(nameof(Obtener), new { id }, new { id, mensaje = "Receta creada correctamente." });
     }
 
@@ -55,13 +71,13 @@ public class RecetaController : ControllerBase
     public async Task<IActionResult> Obtener(int id)
     {
         var receta = await _repo.ObtenerAsync(id);
-        return receta is null ? NotFound() : Ok(receta);
+        return receta is null ? NotFound() : Ok(Filtrar(receta));
     }
 
     // GET /api/receta/paciente/{pacienteId}
     [HttpGet("paciente/{pacienteId:int}")]
     public async Task<IActionResult> ListarPorPaciente(int pacienteId)
-        => Ok(await _repo.ListarPorPacienteAsync(pacienteId));
+        => Ok((await _repo.ListarPorPacienteAsync(pacienteId)).Select(Filtrar));
 
     // GET /api/receta/{id}/pdf
     [HttpGet("{id:int}/pdf")]
@@ -102,7 +118,8 @@ public class RecetaController : ControllerBase
         }
     }
 
-    // DELETE /api/receta/{id}  (soft delete — anula) — solo Odontólogo/cuenta de pruebas
+    // DELETE /api/receta/{id}  (soft delete — anula sin motivo). Se conserva para el
+    // frontend ya publicado; registra quién anuló. Si ya estaba anulada responde 204 como antes.
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Anular(int id)
     {
@@ -111,8 +128,28 @@ public class RecetaController : ControllerBase
 
         var receta = await _repo.ObtenerAsync(id);
         if (receta is null) return NotFound();
-        await _repo.AnularAsync(id);
+        await _repo.AnularAsync(id, this.ObtenerUsuarioId(), null);
         return NoContent();
+    }
+
+    // POST /api/receta/{id}/anular  — anula con motivo obligatorio (P11a).
+    [HttpPost("{id:int}/anular")]
+    public async Task<IActionResult> AnularConMotivo(int id, [FromBody] RecetaAnularDto? dto)
+    {
+        if (!PuedeEmitirRecetas())
+            return StatusCode(403, new { mensaje = "Solo los odontólogos pueden anular recetas." });
+
+        var motivo = dto?.Motivo?.Trim();
+        if (string.IsNullOrEmpty(motivo) || motivo.Length < 5 || motivo.Length > 255)
+            return BadRequest(new { mensaje = "el motivo es obligatorio (mínimo 5 caracteres, máximo 255)" });
+
+        var receta = await _repo.ObtenerAsync(id);
+        if (receta is null) return NotFound(new { mensaje = "la receta no existe" });
+
+        if (!await _repo.AnularAsync(id, this.ObtenerUsuarioId(), motivo))
+            return Conflict(new { mensaje = "la receta ya estaba anulada" });
+
+        return Ok(new { mensaje = "Receta anulada." });
     }
 
     // GET /api/receta/verificar/{codigo} — verificación INTERNA (empleados autenticados).
@@ -124,6 +161,7 @@ public class RecetaController : ControllerBase
         var res = await _repo.VerificarPorCodigoAsync(codigo);
         if (res is null)
             return NotFound(new { encontrada = false, mensaje = "No existe una receta con ese código de verificación." });
+        if (res.Receta is not null) Filtrar(res.Receta);
         return Ok(res);
     }
 
