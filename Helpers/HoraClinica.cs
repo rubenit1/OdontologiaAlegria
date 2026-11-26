@@ -20,6 +20,21 @@ public static class HoraClinica
     // utcAhora es opcional para poder probarlo con horas fijas.
     public static DateTime HoyLocal(DateTime? utcAhora = null) => (utcAhora ?? DateTime.UtcNow).Add(DesfaseUtc).Date;
 
+    // Rango [desde, hasta) en UTC que corresponde al mes calendario de Guatemala.
+    // Los SP sp_gerencia_* arman el mismo rango en SQL: si cambia uno, cambia el otro.
+    public static (DateTime desdeUtc, DateTime hastaUtc) RangoMesUtc(int anio, int mes)
+    {
+        var desde = new DateTime(anio, mes, 1) - DesfaseUtc;   // día 1 00:00 GT = 06:00 UTC
+        return (desde, desde.AddMonths(1));
+    }
+
+    // Mes calendario de Guatemala en este momento. utcAhora es opcional para probarlo.
+    public static (int anio, int mes) MesLocal(DateTime? utcAhora = null)
+    {
+        var hoy = HoyLocal(utcAhora);
+        return (hoy.Year, hoy.Month);
+    }
+
     // Fecha guardada en UTC → hora local de la clínica (para mostrar)
     public static DateTime? ALocal(DateTime? utc) => utc?.Add(DesfaseUtc);
 }

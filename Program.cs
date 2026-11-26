@@ -283,6 +283,7 @@ builder.Services.AddSingleton<CierreCajaPdfService>();
 // Reporte de honorarios por doctor (solo lectura, desde los cobros)
 builder.Services.AddSingleton<HonorariosCalculator>();
 builder.Services.AddScoped<HonorariosRepo>();
+builder.Services.AddScoped<GerenciaRepo>();   // reportes de gerencia (P16): depende de HonorariosRepo
 builder.Services.AddSingleton<HonorariosPdfService>();
 builder.Services.AddScoped<ComisionesRepo>();
 

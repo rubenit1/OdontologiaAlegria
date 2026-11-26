@@ -1,3 +1,4 @@
+using API.Helpers;
 using DTOs.Reportes;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -5,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
+[RequierePermiso("/inicio/reportes")]   // antes bastaba con tener sesión (P16)
 public class ReportesController : ControllerBase
 {
     private readonly ReportesRepo _repo;
