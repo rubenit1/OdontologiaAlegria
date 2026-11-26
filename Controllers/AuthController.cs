@@ -72,15 +72,16 @@ namespace AppOdontologia.Controllers
                 // Verificar password
                 if (!BCrypt.Net.BCrypt.Verify(request.Password, usuario.Password))
                 {
-                    // Incrementar intentos fallidos y bloquear si llega a 5
+                    // Incrementar intentos fallidos y bloquear si llega a 5.
+                    // Si el bloqueo anterior ya venció, el conteo empieza de nuevo (P15):
+                    // antes, un solo fallo tras el bloqueo volvía a bloquear 15 minutos.
                     await con.ExecuteAsync("""
                         UPDATE dbo.usuario
-                        SET intentos_fallidos = intentos_fallidos + 1,
-                            bloqueado_hasta = CASE
-                                WHEN intentos_fallidos + 1 >= 5
-                                THEN DATEADD(MINUTE, 15, GETUTCDATE())
-                                ELSE NULL
-                            END
+                        SET intentos_fallidos = CASE WHEN bloqueado_hasta IS NOT NULL AND bloqueado_hasta <= GETUTCDATE()
+                                                     THEN 1 ELSE intentos_fallidos + 1 END,
+                            bloqueado_hasta   = CASE WHEN (CASE WHEN bloqueado_hasta IS NOT NULL AND bloqueado_hasta <= GETUTCDATE()
+                                                               THEN 1 ELSE intentos_fallidos + 1 END) >= 5
+                                                     THEN DATEADD(MINUTE, 15, GETUTCDATE()) ELSE NULL END
                         WHERE id = @Id
                         """, new { Id = usuario.Id });
 
@@ -120,7 +121,7 @@ namespace AppOdontologia.Controllers
         // POST /api/auth/refresh
         // ──────────────────────────────────────────────────────────
         [HttpPost("refresh")]
-        [EnableRateLimiting("login")]
+        [EnableRateLimiting("refresh")]
         public async Task<IActionResult> Refresh([FromBody] RefreshRequest request)
         {
             if (request is null || string.IsNullOrWhiteSpace(request.RefreshToken))
@@ -252,7 +253,7 @@ namespace AppOdontologia.Controllers
         // POST /api/auth/forgot-password
         // ──────────────────────────────────────────────────────────
         [HttpPost("forgot-password")]
-        [EnableRateLimiting("login")]
+        [EnableRateLimiting("forgot")]
         [AllowAnonymous]
         public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request)
         {
@@ -266,7 +267,7 @@ namespace AppOdontologia.Controllers
                 using var con = new SqlConnection(cs);
 
                 var usuario = await con.QuerySingleOrDefaultAsync<(int Id, string Nombre)>(
-                    "SELECT id, nombre_usuario FROM dbo.usuario WHERE email = @Email AND activo = 1",
+                    "SELECT id, nombre_usuario FROM dbo.usuario WHERE email = @Email AND estado = 1",  // la columna es estado (P15)
                     new { Email = request.Email.Trim().ToLower() });
 
                 if (usuario.Id > 0)
@@ -322,6 +323,7 @@ namespace AppOdontologia.Controllers
 
                 var nuevoHash = BCrypt.Net.BCrypt.HashPassword(request.NuevoPassword, workFactor: 12);
 
+                await con.OpenAsync();   // BeginTransaction exige la conexión abierta (P15)
                 using var tx = con.BeginTransaction();
                 await con.ExecuteAsync(
                     "UPDATE dbo.usuario SET password_hash = @Hash WHERE id = @Id",

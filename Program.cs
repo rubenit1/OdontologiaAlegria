@@ -22,23 +22,52 @@ builder.Services.Configure<MailSettings>(
 builder.Services.AddTransient<MailService>();
 
 // ====================== RATE LIMITING ======================
+// P15. En la clínica todo el personal sale por la misma IP: los límites por IP son un
+// tope contra inundación, con valores que el uso normal no alcanza. La defensa contra
+// adivinar contraseñas es el bloqueo por cuenta (AuthController.Login).
+// Se configuran sin recompilar: RateLimits__LoginPorIp, RateLimits__RefreshPorIp, RateLimits__ForgotPorIp.
+var avisosRateLimit = new List<string>();
+int LimiteConfigurado(string clave, int porDefecto)
+{
+    var texto = builder.Configuration[$"RateLimits:{clave}"];
+    if (string.IsNullOrWhiteSpace(texto)) return porDefecto;
+    if (int.TryParse(texto, out var valor) && valor > 0) return valor;
+    avisosRateLimit.Add($"RateLimits:{clave} no es un entero positivo; se usa {porDefecto}.");
+    return porDefecto;
+}
+var loginPorIp = LimiteConfigurado("LoginPorIp", 60);
+var refreshPorIp = LimiteConfigurado("RefreshPorIp", 600);
+var forgotPorIp = LimiteConfigurado("ForgotPorIp", 10);
+
+// La ventana deslizante de .NET 8 no da la metadata RetryAfter, y tras una ráfaga el cupo
+// se libera recién al pasar la ventana completa: por eso el aviso usa esta cota.
+var ventanaAuth = TimeSpan.FromMinutes(15);
+var cotaAuthSegundos = (int)ventanaAuth.TotalSeconds;
+
+static string IpDe(HttpContext context) =>
+    context.Connection.RemoteIpAddress?.ToString() ?? "sin-ip";
+
 builder.Services.AddRateLimiter(options =>
 {
+    SlidingWindowRateLimiterOptions Deslizante(int limite) => new()
+    {
+        PermitLimit = limite,
+        Window = ventanaAuth,
+        SegmentsPerWindow = 5,
+        QueueLimit = 0
+    };
+
     options.AddPolicy("login", context =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-            _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = 10,
-                Window = TimeSpan.FromMinutes(15),
-                QueueLimit = 0
-            }
-        ));
+        RateLimitPartition.GetSlidingWindowLimiter(IpDe(context), _ => Deslizante(loginPorIp)));
+    options.AddPolicy("refresh", context =>
+        RateLimitPartition.GetSlidingWindowLimiter(IpDe(context), _ => Deslizante(refreshPorIp)));
+    options.AddPolicy("forgot", context =>
+        RateLimitPartition.GetSlidingWindowLimiter(IpDe(context), _ => Deslizante(forgotPorIp)));
 
     // Verificación pública de recetas (farmacias): frena enumeración de códigos
     options.AddPolicy("verificar", context =>
         RateLimitPartition.GetFixedWindowLimiter(
-            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            IpDe(context),
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = 20,
@@ -46,11 +75,28 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 0
             }
         ));
+
     options.OnRejected = async (ctx, ct) =>
     {
-        ctx.HttpContext.Response.StatusCode = 429;
-        ctx.HttpContext.Response.ContentType = "application/json";
-        await ctx.HttpContext.Response.WriteAsync("{\"error\":\"Demasiados intentos. Intenta en 15 minutos.\"}", ct);
+        var politica = ctx.HttpContext.GetEndpoint()?.Metadata
+            .GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
+        var esVerificar = politica == "verificar";
+
+        int segundos;
+        if (ctx.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+            segundos = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds));
+        else
+            segundos = esVerificar ? 60 : cotaAuthSegundos;
+
+        var texto = esVerificar
+            ? "Demasiados intentos. Intenta de nuevo en 1 minuto."
+            : "Demasiados intentos. Intenta de nuevo en unos minutos (máximo 15).";
+
+        var response = ctx.HttpContext.Response;
+        response.StatusCode = StatusCodes.Status429TooManyRequests;
+        response.Headers.RetryAfter = segundos.ToString();
+        // El navegador no puede leer Retry-After en una petición de otro origen: va también en el cuerpo.
+        await response.WriteAsJsonAsync(new { error = texto, mensaje = texto, reintentarEnSegundos = segundos }, ct);
     };
 });
 
@@ -253,6 +299,8 @@ builder.Services.Configure<RecurrenteOptions>(
 builder.Services.AddHttpClient<RecurrenteClient>();
 
 var app = builder.Build();
+foreach (var aviso in avisosRateLimit)
+    app.Logger.LogWarning("{Aviso}", aviso);
 
 // ====================== MIDDLEWARE ======================
 if (app.Environment.IsDevelopment())
