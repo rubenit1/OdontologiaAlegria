@@ -326,7 +326,14 @@ namespace AppOdontologia.Controllers
                 await con.OpenAsync();   // BeginTransaction exige la conexión abierta (P15)
                 using var tx = con.BeginTransaction();
                 await con.ExecuteAsync(
-                    "UPDATE dbo.usuario SET password_hash = @Hash WHERE id = @Id",
+                    // Al restablecer: desbloquea la cuenta y cierra todas las sesiones abiertas,
+                    // como CambiarPassword; si no, quien robó la cuenta sigue dentro (P15, revisión I-1).
+                    """
+                    UPDATE dbo.usuario
+                    SET password_hash = @Hash, intentos_fallidos = 0, bloqueado_hasta = NULL
+                    WHERE id = @Id;
+                    UPDATE dbo.refresh_token SET revocado = 1 WHERE usuario_id = @Id;
+                    """,
                     new { Hash = nuevoHash, Id = prt.UsuarioId }, tx);
                 await con.ExecuteAsync(
                     "UPDATE dbo.password_reset_tokens SET Usado = 1 WHERE Id = @Id",
