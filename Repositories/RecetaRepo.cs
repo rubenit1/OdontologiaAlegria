@@ -60,10 +60,11 @@ public class RecetaRepo
         var codigo = GenerarCodigo();
 
         var recetaId = await conn.ExecuteScalarAsync<int>(@"
-            INSERT INTO receta (paciente_id, odontologo_id, cita_id, diagnostico, indicaciones_generales, codigo_verificacion, hash_contenido, EmitidaPorUsuarioId)
+            INSERT INTO receta (paciente_id, odontologo_id, cita_id, fecha, diagnostico, indicaciones_generales, codigo_verificacion, hash_contenido, EmitidaPorUsuarioId)
             OUTPUT INSERTED.id
-            VALUES (@PacienteId, @OdontologoId, @CitaId, @Diagnostico, @IndicacionesGenerales, @codigo, @hash, @usuarioId)",
-            new { dto.PacienteId, dto.OdontologoId, dto.CitaId, dto.Diagnostico, dto.IndicacionesGenerales, codigo, hash, usuarioId }, tx);
+            VALUES (@PacienteId, @OdontologoId, @CitaId, @fecha, @Diagnostico, @IndicacionesGenerales, @codigo, @hash, @usuarioId)",
+            // fecha en día de Guatemala: el default GETDATE() de la tabla es UTC en Azure (P11c, S-053)
+            new { dto.PacienteId, dto.OdontologoId, dto.CitaId, fecha = HoraClinica.HoyLocal(), dto.Diagnostico, dto.IndicacionesGenerales, codigo, hash, usuarioId }, tx);
 
         foreach (var item in dto.Items)
         {
@@ -134,7 +135,7 @@ public class RecetaRepo
     // Verificación PÚBLICA (farmacias): exige código + DPI del paciente como
     // segundo factor para impedir enumeración masiva de códigos. Si el par no
     // coincide, devuelve null (no revela si el código existe o no).
-    public async Task<VerificacionRecetaDto?> VerificarPublicoAsync(string codigo, string dpi)
+    public async Task<VerificacionPublicaDto?> VerificarPublicoAsync(string codigo, string dpi)
     {
         using var conn = new SqlConnection(_cs);
 
@@ -154,28 +155,43 @@ public class RecetaRepo
 
         var receta = await ObtenerAsync(id.Value);
         if (receta is null) return null;
-        OcultarAuditoria(receta);     // la farmacia no ve usuarios internos ni motivos
 
+        // El hash se calcula sobre la receta completa, igual que en la verificación interna
         var hashGuardado = await ObtenerHashAsync(receta.Id);
-        var resultado = new VerificacionRecetaDto
+        var verificable = !string.IsNullOrEmpty(hashGuardado);
+        var integra = verificable && string.Equals(
+            CalcularHash(receta.Diagnostico, receta.IndicacionesGenerales, receta.Items),
+            hashGuardado, StringComparison.OrdinalIgnoreCase);
+
+        return new VerificacionPublicaDto
         {
             Encontrada = true,
-            Receta = receta,
+            Verificable = verificable,
+            Integra = integra,
             Anulada = receta.Estado == "ANULADA",
+            Receta = APublica(receta),
         };
-
-        if (string.IsNullOrEmpty(hashGuardado))
-        {
-            resultado.Verificable = false;
-            resultado.Integra = false;
-            return resultado;
-        }
-
-        var hashActual = CalcularHash(receta.Diagnostico, receta.IndicacionesGenerales, receta.Items);
-        resultado.Verificable = true;
-        resultado.Integra = string.Equals(hashActual, hashGuardado, StringComparison.OrdinalIgnoreCase);
-        return resultado;
     }
+
+    // Copia campo por campo: solo lo que la farmacia necesita (P11c, S-052).
+    private static RecetaPublicaDto APublica(RecetaDto r) => new()
+    {
+        PacienteNombre = r.PacienteNombre,
+        OdontologoNombre = r.OdontologoNombre,
+        OdontologoMatricula = r.OdontologoMatricula,
+        Fecha = r.Fecha,
+        Diagnostico = r.Diagnostico,
+        Estado = r.Estado,
+        Items = r.Items.Select(it => new RecetaItemPublicoDto
+        {
+            NombreMedicamento = it.NombreMedicamento,
+            Dosis = it.Dosis,
+            Frecuencia = it.Frecuencia,
+            Duracion = it.Duracion,
+            Instrucciones = it.Instrucciones,
+            Orden = it.Orden,
+        }).ToList(),
+    };
 
     public async Task<RecetaDto?> ObtenerAsync(int id)
     {

@@ -170,7 +170,18 @@ public class RecetaController : ControllerBase
     [AllowAnonymous]
     [HttpGet("verificar-publico")]
     [EnableRateLimiting("verificar")]
-    public async Task<IActionResult> VerificarPublico([FromQuery] string codigo, [FromQuery] string dpi)
+    public Task<IActionResult> VerificarPublico([FromQuery] string? codigo, [FromQuery] string? dpi)
+        => VerificarPublicoInterno(codigo, dpi);
+
+    // POST /api/receta/verificar-publico — igual que el GET, pero el DPI va en el cuerpo
+    // y no en la URL (no queda en registros del servidor, del proxy ni en el historial). P11c.
+    [AllowAnonymous]
+    [HttpPost("verificar-publico")]
+    [EnableRateLimiting("verificar")]
+    public Task<IActionResult> VerificarPublicoPost([FromBody] VerificarPublicoDto? dto)
+        => VerificarPublicoInterno(dto?.Codigo, dto?.Dpi);
+
+    private async Task<IActionResult> VerificarPublicoInterno(string? codigo, string? dpi)
     {
         if (string.IsNullOrWhiteSpace(codigo) || string.IsNullOrWhiteSpace(dpi))
             return BadRequest(new { mensaje = "Debes indicar el código de verificación y el DPI del paciente." });
