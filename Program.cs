@@ -276,8 +276,10 @@ else
 }
 
 // Azure App Service termina TLS externamente — UseHttpsRedirection no aplica detrás del proxy
-app.UseRateLimiter();
+// CORS antes del límite de intentos: el preflight OPTIONS no consume el límite y el
+// 429 sale con sus encabezados CORS (si no, el navegador lo ve como error de red). P11c.
 app.UseCors("AllowAngular");
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
