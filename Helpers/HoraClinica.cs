@@ -16,6 +16,10 @@ public static class HoraClinica
         return (desde, desde.AddDays(1));
     }
 
+    // Día calendario de Guatemala (para sellar fechas tipo DATE como receta.fecha).
+    // utcAhora es opcional para poder probarlo con horas fijas.
+    public static DateTime HoyLocal(DateTime? utcAhora = null) => (utcAhora ?? DateTime.UtcNow).Add(DesfaseUtc).Date;
+
     // Fecha guardada en UTC → hora local de la clínica (para mostrar)
     public static DateTime? ALocal(DateTime? utc) => utc?.Add(DesfaseUtc);
 }
