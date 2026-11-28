@@ -21,7 +21,9 @@ UNION ALL SELECT 'algún método de pago lleva factura (POS)',
 UNION ALL SELECT 'permiso de menú Comisiones',
        CASE WHEN EXISTS (SELECT 1 FROM dbo.Permisos WHERE Url = '/inicio/comisiones') THEN 'OK' ELSE 'FALLA' END
 UNION ALL SELECT 'sp_crud_odontologo devuelve usuario_id',
-       CASE WHEN OBJECT_DEFINITION(OBJECT_ID('dbo.sp_crud_odontologo')) LIKE '%o.usuario_id,%' THEN 'OK' ELSE 'FALLA' END;
+       CASE WHEN OBJECT_DEFINITION(OBJECT_ID('dbo.sp_crud_odontologo')) LIKE '%o.usuario_id,%' THEN 'OK' ELSE 'FALLA' END
+UNION ALL SELECT 'tabla CierreCajaHistorial (V9)',
+       CASE WHEN COL_LENGTH('dbo.CierreCajaHistorial','ReemplazadoPorId') IS NOT NULL THEN 'OK' ELSE 'FALLA' END;
 
 -- Marcas de métodos de pago: revisar a mano que sean correctas
 SELECT id, nombre, RequiereFactura, EsEfectivo FROM dbo.metodo_pago ORDER BY id;
