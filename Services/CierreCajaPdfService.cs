@@ -118,6 +118,11 @@ public class CierreCajaPdfService
                     col.Item().PaddingTop(3).Text(c.Observaciones).FontSize(9).FontColor("#444");
                 }
 
+                // Volver a cerrar (P18): el motivo ya sale en Observaciones
+                if (c.VecesReemplazado > 0)
+                    col.Item().PaddingTop(6).Text($"Este cierre reemplaza a uno anterior ({c.VecesReemplazado}).")
+                        .FontSize(9).FontColor("#444");
+
                 // Firma
                 col.Item().PaddingTop(40).AlignCenter().Width(220).Column(f =>
                 {
