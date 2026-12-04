@@ -374,6 +374,9 @@ public class MailService
         await smtp.DisconnectAsync(true);
     }
 
+    // Marketing desactivado por decisión de Rubén (26/11/2026): el módulo no se usará más.
+    // Se conserva el código sin compilar. Para reactivarlo, definir el símbolo MARKETING en el .csproj.
+#if MARKETING
     public async Task SendMarketingEmailAsync(string toEmail, string patientName, string subject, string plainTextBody, string? bannerUrl = null, int edad = 0, string genero = "", string estadoCivil = "")
     {
         var formattedBody = plainTextBody.Replace("\n", "<br/>")
@@ -469,6 +472,7 @@ public class MailService
                 _mailSettings.Mail, toEmail, subject, htmlBody) { IsBodyHtml = true });
         }
     }
+#endif
 
     public async Task SendPasswordResetAsync(string toEmail, string usuarioNombre, string resetUrl)
     {

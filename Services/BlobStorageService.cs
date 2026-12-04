@@ -10,7 +10,10 @@ public interface IBlobStorageService
     Task<string> ObtenerUrlTemporalAsync(string blobName);
     Task<(Stream Content, string ContentType)> DescargarRadiografiaAsync(string blobName);
     Task EliminarRadiografiaAsync(string blobName);
+    // Marketing desactivado (26/11/2026); ver MarketingController.cs.
+#if MARKETING
     Task<string> SubirBannerMarketingAsync(IFormFile archivo);
+#endif
 }
 
 public sealed class BlobStorageService : IBlobStorageService
@@ -135,6 +138,9 @@ public sealed class BlobStorageService : IBlobStorageService
         (new byte[] { 0x52, 0x49, 0x46, 0x46 },                         0, "image/webp", ".webp"), // RIFF header; WEBP at offset 8 validated below
     ];
 
+    // Marketing desactivado por decisión de Rubén (26/11/2026): el módulo no se usará más.
+    // Se conserva el código sin compilar. Para reactivarlo, definir el símbolo MARKETING en el .csproj.
+#if MARKETING
     public async Task<string> SubirBannerMarketingAsync(IFormFile archivo)
     {
         const string bannerContainer = "marketing-banners";
@@ -197,6 +203,7 @@ public sealed class BlobStorageService : IBlobStorageService
 
         return blobClient.GenerateSasUri(sas).ToString();
     }
+#endif
 }
 
 // Stub para entorno local sin Azure Storage configurado.
@@ -215,6 +222,9 @@ public sealed class NullBlobStorageService : IBlobStorageService
     public Task EliminarRadiografiaAsync(string blobName)
         => Task.CompletedTask;
 
+    // Marketing desactivado (26/11/2026); ver MarketingController.cs.
+#if MARKETING
     public Task<string> SubirBannerMarketingAsync(IFormFile archivo)
         => throw new NotSupportedException("Azure Blob Storage no está configurado en este entorno.");
+#endif
 }

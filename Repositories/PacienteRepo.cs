@@ -114,6 +114,13 @@ public sealed class PacienteRepo
             commandType: CommandType.StoredProcedure);
     }
 
+    // Total de pacientes activos, para el inicio. Antes salía de la audiencia de Marketing.
+    public async Task<int> ContarActivosAsync()
+    {
+        using var conn = new SqlConnection(_cs);
+        return await conn.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM dbo.paciente WHERE estado = 1");
+    }
+
     public async Task<PacienteDto?> ObtenerAsync(int id)
     {
         using var conn = new SqlConnection(_cs);
