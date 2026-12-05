@@ -63,7 +63,7 @@ public class EstadoCuentaController : ControllerBase
     [HttpPut("pago/{pagoId:int}/anular")]
     public async Task<IActionResult> AnularPago(int pagoId)
     {
-        var ok = await _repo.AnularPagoAsync(pagoId);
+        var ok = await _repo.AnularPagoAsync(pagoId, this.ObtenerUsuarioId());
         return ok ? Ok(new { mensaje = "Pago anulado." }) : NotFound(new { mensaje = "Pago no encontrado." });
     }
 }

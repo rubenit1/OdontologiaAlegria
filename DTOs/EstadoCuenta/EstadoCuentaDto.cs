@@ -23,6 +23,12 @@ public class PagoCuentaDto
     public string MetodoPago { get; set; } = "";
     public string Estado { get; set; } = "";
     public string? ReferenciaExterna { get; set; }
+
+    // P20 (S-026): quién registró el pago y, si se anuló, quién y cuándo (hora de Guatemala).
+    // AnuladoPor null en un pago anulado = anulado antes de V11.
+    public string? RegistradoPor { get; set; }
+    public string? AnuladoPor { get; set; }
+    public DateTime? FechaAnulacion { get; set; }
 }
 
 public class EstadoCuentaDto
