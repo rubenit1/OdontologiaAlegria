@@ -13,6 +13,8 @@
 --   · @estudios_enviados = 1: igual con los estudios; requiere_escaneo y
 --     requiere_ateneo se sincronizan desde las marcas.
 --     RequiereRadiografiasComplementarias no se toca (no dice cuál).
+--   · @estudios_enviados = 0 (frontend anterior): si requiere_escaneo o
+--     requiere_ateneo valen 1, agrega o reactiva esa marca sin quitar otras.
 -- =====================================================================
 CREATE OR ALTER PROCEDURE dbo.sp_guardar_marcas_exploracion
     @exploracion_id      INT,
@@ -147,5 +149,28 @@ BEGIN
                 THEN 1 ELSE 0 END
         FROM dbo.exploracion_clinica ec
         WHERE ec.id = @exploracion_id;
+    END
+    ELSE
+    BEGIN
+        -- Frontend anterior a P19: si marcó "Requiere escaneo/ateneo", que
+        -- también quede la marca (sin modalidad). No quita marcas.
+        INSERT INTO dbo.ExploracionEstudio (ExploracionId, EstudioComplementarioId, EnClinica)
+        SELECT ec.id, c.Id, NULL
+        FROM dbo.exploracion_clinica ec
+        JOIN dbo.EstudioComplementario c
+          ON (c.Nombre = 'Escaneo' AND ec.requiere_escaneo = 1)
+          OR (c.Nombre = 'Ateneo'  AND ec.requiere_ateneo = 1)
+        WHERE ec.id = @exploracion_id
+          AND NOT EXISTS (SELECT 1 FROM dbo.ExploracionEstudio ee
+                          WHERE ee.ExploracionId = ec.id AND ee.EstudioComplementarioId = c.Id);
+
+        UPDATE ee SET ee.Estado = 1
+        FROM dbo.ExploracionEstudio ee
+        JOIN dbo.EstudioComplementario c ON c.Id = ee.EstudioComplementarioId
+        JOIN dbo.exploracion_clinica ec ON ec.id = ee.ExploracionId
+        WHERE ee.ExploracionId = @exploracion_id
+          AND ee.Estado = 0
+          AND ((c.Nombre = 'Escaneo' AND ec.requiere_escaneo = 1)
+            OR (c.Nombre = 'Ateneo'  AND ec.requiere_ateneo = 1));
     END
 END;
