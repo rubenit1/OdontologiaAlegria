@@ -47,5 +47,17 @@ public sealed class ExploracionClinicaCreateDto
     public string? NotasPlan { get; set; }
     public string? EstudiosComplementarios { get; set; }
 
+    // P19 (V10): mordida no excluyente, estudios y especialidades.
+    // Lista null = no se envió (no cambia las marcas); lista vacía = quitar todas.
+    public List<int>? MordidaIds { get; set; }
+    [System.ComponentModel.DataAnnotations.StringLength(500)]
+    public string? MordidaNotas { get; set; }
+    public List<ExploracionEstudioDto>? Estudios { get; set; }
+    public bool? RequiereRmr { get; set; }
+    public bool? RequiereCirugiaMaxilofacial { get; set; }
+    public bool? RequiereArmonizacionOrofacial { get; set; }
+    [System.ComponentModel.DataAnnotations.StringLength(500)]
+    public string? EspecialidadesNotas { get; set; }
+
     public int CreadoPorUsuarioId { get; set; }
 }

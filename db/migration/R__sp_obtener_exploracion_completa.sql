@@ -54,4 +54,20 @@ BEGIN
     -- 5. RadiografÃ­as (Corregido segÃºn esquema real)
     SELECT * FROM radiografia WHERE exploracion_id = @exploracion_id AND estado = 1;
 
+    -- 6. P19: marcas de mordida activas (en el orden del catálogo)
+    SELECT em.TipoMordidaId AS TipoMordidaId
+    FROM dbo.ExploracionMordida em
+    JOIN dbo.tipo_mordida t ON t.id = em.TipoMordidaId
+    WHERE em.ExploracionId = @exploracion_id AND em.Estado = 1
+    ORDER BY ISNULL(t.Orden, 999), t.id;
+
+    -- 7. P19: estudios complementarios activos
+    SELECT ee.EstudioComplementarioId AS EstudioComplementarioId,
+           ee.EnClinica AS EnClinica,
+           ee.Cantidad AS Cantidad
+    FROM dbo.ExploracionEstudio ee
+    JOIN dbo.EstudioComplementario c ON c.Id = ee.EstudioComplementarioId
+    WHERE ee.ExploracionId = @exploracion_id AND ee.Estado = 1
+    ORDER BY c.Orden;
+
 END;

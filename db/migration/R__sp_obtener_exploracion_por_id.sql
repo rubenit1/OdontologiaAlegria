@@ -29,7 +29,8 @@ BEGIN
         ec.guia_canina_izquierda AS GuiaCaninaIzquierda,
         ec.guia_anterior AS GuiaAnterior,
         ec.tipo_mordida_id AS TipoMordidaId,
-        tm.nombre AS TipoMordidaNombre,
+        COALESCE(mm.Nombres, tm.nombre) AS TipoMordidaNombre,
+        ec.MordidaNotas AS MordidaNotas,
         
         -- Observaciones tejidos
         ec.tejidos_blandos_hallazgo AS TejidosBlandosHallazgo,
@@ -52,6 +53,10 @@ BEGIN
         ec.RequiereRadiografiasComplementarias AS RequiereRadiografiasComplementarias,
         ec.RequiereOdontologiaGeneral AS RequiereOdontologiaGeneral,
         ec.NotasPlan AS NotasPlan,
+        ec.RequiereRmr AS RequiereRmr,
+        ec.RequiereCirugiaMaxilofacial AS RequiereCirugiaMaxilofacial,
+        ec.RequiereArmonizacionOrofacial AS RequiereArmonizacionOrofacial,
+        ec.EspecialidadesNotas AS EspecialidadesNotas,
         
         -- Auditoría
         ec.creado_por_usuario_id AS CreadoPorUsuarioId,
@@ -62,6 +67,10 @@ BEGIN
         INNER JOIN paciente p ON ec.paciente_id = p.id
         INNER JOIN cita c ON ec.cita_id = c.id
         LEFT JOIN tipo_mordida tm ON ec.tipo_mordida_id = tm.id
+    OUTER APPLY (SELECT STRING_AGG(t.nombre, ', ') WITHIN GROUP (ORDER BY ISNULL(t.Orden, 999), t.id) AS Nombres
+                 FROM dbo.ExploracionMordida em
+                 JOIN dbo.tipo_mordida t ON t.id = em.TipoMordidaId
+                 WHERE em.ExploracionId = ec.id AND em.Estado = 1) mm  -- P19: todas las marcas
     WHERE 
         ec.id = @exploracion_id
         AND ec.estado = 1;  -- Solo exploraciones activas

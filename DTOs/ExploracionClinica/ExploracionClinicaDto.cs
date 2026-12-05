@@ -52,6 +52,15 @@ public sealed class ExploracionClinicaDto
     public string? NotasPlan { get; set; }
     public string? EstudiosComplementarios { get; set; }
 
+    // P19 (V10)
+    public List<int> MordidaIds { get; set; } = new();
+    public string? MordidaNotas { get; set; }
+    public List<ExploracionEstudioDto> Estudios { get; set; } = new();
+    public bool RequiereRmr { get; set; }
+    public bool RequiereCirugiaMaxilofacial { get; set; }
+    public bool RequiereArmonizacionOrofacial { get; set; }
+    public string? EspecialidadesNotas { get; set; }
+
     public int CreadoPorUsuarioId { get; set; }
     public string CreadoPorUsuarioNombre { get; set; } = string.Empty;
     public DateTime FechaCreacion { get; set; }

@@ -66,9 +66,28 @@ public sealed class CatalogoOdontologicoRepo
     {
         using var conn = new SqlConnection(_cs);
 
-        var sql = "SELECT id AS Id, nombre AS Nombre, estado AS Estado FROM tipo_mordida WHERE estado = 1";
+        // P19: en el orden de la lámina 2 (Orden de V10); lo que no tenga orden va al final.
+        var sql = @"SELECT id AS Id, nombre AS Nombre, estado AS Estado
+                    FROM tipo_mordida
+                    WHERE estado = 1
+                    ORDER BY ISNULL(Orden, 999), id";
 
         return await conn.QueryAsync<CatalogoSimpleDto>(sql);
+    }
+
+    // ============================================================
+    // ESTUDIOS COMPLEMENTARIOS (P19, V10)
+    // ============================================================
+    public async Task<IEnumerable<EstudioComplementarioDto>> ListarEstudiosComplementariosAsync()
+    {
+        using var conn = new SqlConnection(_cs);
+
+        var sql = @"SELECT Id, Nombre, Orden, PermiteCantidad
+                    FROM dbo.EstudioComplementario
+                    WHERE Estado = 1
+                    ORDER BY Orden, Id";
+
+        return await conn.QueryAsync<EstudioComplementarioDto>(sql);
     }
 
     // ============================================================
