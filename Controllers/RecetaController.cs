@@ -118,19 +118,22 @@ public class RecetaController : ControllerBase
         }
     }
 
-    // DELETE /api/receta/{id}  (soft delete — anula sin motivo). Se conserva para el
-    // frontend ya publicado; registra quién anuló. Si ya estaba anulada responde 204 como antes.
-    [HttpDelete("{id:int}")]
-    public async Task<IActionResult> Anular(int id)
-    {
-        if (!PuedeEmitirRecetas())
-            return StatusCode(403, new { mensaje = "Solo los odontólogos pueden anular recetas." });
-
-        var receta = await _repo.ObtenerAsync(id);
-        if (receta is null) return NotFound();
-        await _repo.AnularAsync(id, this.ObtenerUsuarioId(), null);
-        return NoContent();
-    }
+    // Retirado en P22 (S-055), 2026-12-04: el frontend publicado anula con POST /api/receta/{id}/anular
+    // (motivo obligatorio). Se deja comentado para poder volver atrás; la ruta ahora responde 405.
+    //
+    // // DELETE /api/receta/{id}  (soft delete — anula sin motivo). Se conserva para el
+    // // frontend ya publicado; registra quién anuló. Si ya estaba anulada responde 204 como antes.
+    // [HttpDelete("{id:int}")]
+    // public async Task<IActionResult> Anular(int id)
+    // {
+    //     if (!PuedeEmitirRecetas())
+    //         return StatusCode(403, new { mensaje = "Solo los odontólogos pueden anular recetas." });
+    //
+    //     var receta = await _repo.ObtenerAsync(id);
+    //     if (receta is null) return NotFound();
+    //     await _repo.AnularAsync(id, this.ObtenerUsuarioId(), null);
+    //     return NoContent();
+    // }
 
     // POST /api/receta/{id}/anular  — anula con motivo obligatorio (P11a).
     [HttpPost("{id:int}/anular")]
@@ -165,15 +168,18 @@ public class RecetaController : ControllerBase
         return Ok(res);
     }
 
-    // GET /api/receta/verificar-publico?codigo=X&dpi=Y — verificación PÚBLICA (farmacias).
-    // Sin login, pero exige código + DPI del paciente (segundo factor) y rate limiting.
-    [AllowAnonymous]
-    [HttpGet("verificar-publico")]
-    [EnableRateLimiting("verificar")]
-    public Task<IActionResult> VerificarPublico([FromQuery] string? codigo, [FromQuery] string? dpi)
-        => VerificarPublicoInterno(codigo, dpi);
+    // Retirado en P22 (S-063), 2026-12-04: ponía el DPI en la URL. El frontend publicado usa
+    // POST /api/receta/verificar-publico. Se deja comentado para poder volver atrás; la ruta ahora responde 405.
+    //
+    // // GET /api/receta/verificar-publico?codigo=X&dpi=Y — verificación PÚBLICA (farmacias).
+    // // Sin login, pero exige código + DPI del paciente (segundo factor) y rate limiting.
+    // [AllowAnonymous]
+    // [HttpGet("verificar-publico")]
+    // [EnableRateLimiting("verificar")]
+    // public Task<IActionResult> VerificarPublico([FromQuery] string? codigo, [FromQuery] string? dpi)
+    //     => VerificarPublicoInterno(codigo, dpi);
 
-    // POST /api/receta/verificar-publico — igual que el GET, pero el DPI va en el cuerpo
+    // POST /api/receta/verificar-publico — como el GET retirado (S-063), pero el DPI va en el cuerpo
     // y no en la URL (no queda en registros del servidor, del proxy ni en el historial). P11c.
     [AllowAnonymous]
     [HttpPost("verificar-publico")]
