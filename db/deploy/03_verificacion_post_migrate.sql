@@ -30,3 +30,41 @@ SELECT id, nombre, RequiereFactura, EsEfectivo FROM dbo.metodo_pago ORDER BY id;
 DECLARE @hoy DATE = CAST(DATEADD(HOUR, -6, SYSUTCDATETIME()) AS DATE);
 DECLARE @sede INT = (SELECT TOP 1 id FROM dbo.sede WHERE estado = 1 ORDER BY id);
 EXEC dbo.sp_honorarios_reporte @sede_id = @sede, @fecha = @hoy;
+
+-- =====================================================================
+-- V10 (P19): exploración — mordida no excluyente, estudios y especialidades
+-- SOLO LECTURA. Todo debe salir 'OK'.
+-- =====================================================================
+SELECT 'flyway en v10' AS chequeo,
+       CASE WHEN EXISTS (SELECT 1 FROM dbo.flyway_schema_history WHERE version = '10' AND success = 1) THEN 'OK' ELSE 'FALLA' END AS resultado
+UNION ALL SELECT 'tablas ExploracionMordida, ExploracionEstudio y EstudioComplementario',
+       CASE WHEN OBJECT_ID('dbo.ExploracionMordida') IS NOT NULL AND OBJECT_ID('dbo.ExploracionEstudio') IS NOT NULL
+             AND OBJECT_ID('dbo.EstudioComplementario') IS NOT NULL THEN 'OK' ELSE 'FALLA' END
+UNION ALL SELECT 'columnas nuevas en exploracion_clinica',
+       CASE WHEN COL_LENGTH('dbo.exploracion_clinica','MordidaNotas') IS NOT NULL
+             AND COL_LENGTH('dbo.exploracion_clinica','RequiereRmr') IS NOT NULL
+             AND COL_LENGTH('dbo.exploracion_clinica','RequiereCirugiaMaxilofacial') IS NOT NULL
+             AND COL_LENGTH('dbo.exploracion_clinica','RequiereArmonizacionOrofacial') IS NOT NULL
+             AND COL_LENGTH('dbo.exploracion_clinica','EspecialidadesNotas') IS NOT NULL THEN 'OK' ELSE 'FALLA' END
+UNION ALL SELECT '13 estudios complementarios activos',
+       CASE WHEN (SELECT COUNT(*) FROM dbo.EstudioComplementario WHERE Estado = 1) = 13 THEN 'OK' ELSE 'FALLA' END
+UNION ALL SELECT 'tipo de mordida "Mordida mixta"',
+       CASE WHEN EXISTS (SELECT 1 FROM dbo.tipo_mordida WHERE nombre IN ('Mordida mixta','Mixta')) THEN 'OK' ELSE 'FALLA' END
+UNION ALL SELECT 'tipos de mordida con Orden 1 a 9',
+       CASE WHEN (SELECT COUNT(DISTINCT Orden) FROM dbo.tipo_mordida WHERE Orden BETWEEN 1 AND 9) = 9 THEN 'OK' ELSE 'FALLA' END
+UNION ALL SELECT 'cada tipo_mordida_id tiene su marca activa',
+       CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.exploracion_clinica ec
+                             WHERE ec.tipo_mordida_id IS NOT NULL
+                               AND NOT EXISTS (SELECT 1 FROM dbo.ExploracionMordida m
+                                               WHERE m.ExploracionId = ec.id AND m.TipoMordidaId = ec.tipo_mordida_id AND m.Estado = 1))
+            THEN 'OK' ELSE 'FALLA' END
+UNION ALL SELECT 'escaneo y ateneo viejos tienen su marca',
+       CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.exploracion_clinica ec
+                             WHERE (ec.requiere_escaneo = 1 AND NOT EXISTS (SELECT 1 FROM dbo.ExploracionEstudio x JOIN dbo.EstudioComplementario c ON c.Id = x.EstudioComplementarioId WHERE x.ExploracionId = ec.id AND c.Nombre = 'Escaneo'))
+                                OR (ec.requiere_ateneo = 1 AND NOT EXISTS (SELECT 1 FROM dbo.ExploracionEstudio x JOIN dbo.EstudioComplementario c ON c.Id = x.EstudioComplementarioId WHERE x.ExploracionId = ec.id AND c.Nombre = 'Ateneo')))
+            THEN 'OK' ELSE 'FALLA' END
+UNION ALL SELECT 'sp_guardar_marcas_exploracion existe',
+       CASE WHEN OBJECT_ID('dbo.sp_guardar_marcas_exploracion') IS NOT NULL THEN 'OK' ELSE 'FALLA' END;
+
+-- Revisar a mano: catálogo de mordida en orden
+SELECT id, nombre, estado, Orden FROM dbo.tipo_mordida ORDER BY ISNULL(Orden, 999), id;

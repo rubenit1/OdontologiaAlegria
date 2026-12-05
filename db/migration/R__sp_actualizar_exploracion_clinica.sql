@@ -34,7 +34,18 @@ CREATE OR ALTER PROCEDURE sp_actualizar_exploracion_clinica
     @requiere_radiografias_complementarias BIT = NULL,
     @requiere_odontologia_general BIT = NULL,
     @estudios_complementarios VARCHAR(MAX) = NULL,
-    @notas_plan VARCHAR(MAX) = NULL
+    @notas_plan VARCHAR(MAX) = NULL,
+
+    -- P19 (V10): mordida no excluyente, estudios y especialidades
+    @mordida_notas VARCHAR(500) = NULL,
+    @requiere_rmr BIT = NULL,
+    @requiere_cirugia_maxilofacial BIT = NULL,
+    @requiere_armonizacion_orofacial BIT = NULL,
+    @especialidades_notas VARCHAR(500) = NULL,
+    @mordidas dbo.ExploracionMordidaTableType READONLY,
+    @mordidas_enviadas BIT = 0,
+    @estudios dbo.ExploracionEstudioTableType READONLY,
+    @estudios_enviados BIT = 0
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -75,12 +86,36 @@ BEGIN
             RequiereOdontologiaGeneral = ISNULL(@requiere_odontologia_general, RequiereOdontologiaGeneral),
             estudios_complementarios = ISNULL(@estudios_complementarios, estudios_complementarios),
             NotasPlan = ISNULL(@notas_plan, NotasPlan),
+            MordidaNotas = ISNULL(@mordida_notas, MordidaNotas),
+            RequiereRmr = ISNULL(@requiere_rmr, RequiereRmr),
+            RequiereCirugiaMaxilofacial = ISNULL(@requiere_cirugia_maxilofacial, RequiereCirugiaMaxilofacial),
+            RequiereArmonizacionOrofacial = ISNULL(@requiere_armonizacion_orofacial, RequiereArmonizacionOrofacial),
+            EspecialidadesNotas = ISNULL(@especialidades_notas, EspecialidadesNotas),
             
             -- Auditoría
             modificado_por_usuario_id = @usuario_modificacion_id,
             fecha_modificacion = GETDATE()
         WHERE 
             id = @exploracion_id;
+
+        -- P19: marcas de mordida y estudios (misma transacción)
+        DECLARE @codigo_marcas INT, @mensaje_marcas VARCHAR(200);
+        EXEC dbo.sp_guardar_marcas_exploracion
+            @exploracion_id      = @exploracion_id,
+            @mordidas            = @mordidas,
+            @mordidas_enviadas   = @mordidas_enviadas,
+            @tipo_mordida_legado = @tipo_mordida_id,
+            @estudios            = @estudios,
+            @estudios_enviados   = @estudios_enviados,
+            @codigo              = @codigo_marcas OUTPUT,
+            @mensaje             = @mensaje_marcas OUTPUT;
+
+        IF @codigo_marcas >= 400
+        BEGIN
+            ROLLBACK TRANSACTION;
+            SELECT @mensaje_marcas AS Mensaje, @codigo_marcas AS Codigo;
+            RETURN;
+        END
 
         COMMIT TRANSACTION;
         SELECT 'Exploración actualizada correctamente.' AS Mensaje, 200 AS Codigo;
