@@ -1,3 +1,6 @@
+// Marketing desactivado por decisión de Rubén (26/11/2026): el módulo no se usará más.
+// Se conserva el código sin compilar. Para reactivarlo, definir el símbolo MARKETING en el .csproj.
+#if MARKETING
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using DTOs.Marketing;
@@ -87,3 +90,4 @@ public sealed class MarketingController : ControllerBase
         }
     }
 }
+#endif

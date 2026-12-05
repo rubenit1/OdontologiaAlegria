@@ -1,3 +1,6 @@
+// Marketing desactivado por decisión de Rubén (26/11/2026): el módulo no se usará más.
+// Se conserva el código sin compilar. Para reactivarlo, definir el símbolo MARKETING en el .csproj.
+#if MARKETING
 using System.Text.Json.Serialization;
 using System.Collections.Generic;
 
@@ -17,3 +20,4 @@ public sealed class MarketingEnvioDto
     [JsonPropertyName("bannerUrl")]
     public string? BannerUrl { get; set; }
 }
+#endif

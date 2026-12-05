@@ -1,3 +1,6 @@
+// Marketing desactivado por decisión de Rubén (26/11/2026): el módulo no se usará más.
+// Se conserva el código sin compilar. Para reactivarlo, definir el símbolo MARKETING en el .csproj.
+#if MARKETING
 namespace DTOs.Marketing;
 
 public sealed class MarketingAudienciaDto
@@ -11,3 +14,4 @@ public sealed class MarketingAudienciaDto
     public string EstadoCivil { get; set; } = string.Empty;
     public bool TieneHijos { get; set; }
 }
+#endif

@@ -246,7 +246,8 @@ builder.Services.AddScoped<ExploracionClinicaRepo>();
 builder.Services.AddScoped<OdontogramaRepo>();
 builder.Services.AddScoped<RadiografiaRepo>();
 builder.Services.AddScoped<CatalogoOdontologicoRepo>();
-builder.Services.AddScoped<MarketingRepo>();
+// Marketing desactivado (26/11/2026); ver MarketingController.cs.
+// builder.Services.AddScoped<MarketingRepo>();
 var blobConnStr = builder.Configuration["AzureStorage:ConnectionString"];
 if (!string.IsNullOrWhiteSpace(blobConnStr))
     builder.Services.AddScoped<IBlobStorageService, BlobStorageService>();

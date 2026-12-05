@@ -64,6 +64,12 @@ public sealed class PacientesController : ControllerBase
         return Ok(pacientes);
     }
 
+    // GET /api/pacientes/total — pacientes activos, para el inicio
+    [HttpGet("total")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<ActionResult<object>> Total()
+        => Ok(new { total = await _repo.ContarActivosAsync() });
+
     // GET /api/pacientes/id
     [HttpGet("{id}")]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(PacienteDto))]

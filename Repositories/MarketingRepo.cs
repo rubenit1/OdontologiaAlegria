@@ -1,3 +1,6 @@
+// Marketing desactivado por decisión de Rubén (26/11/2026): el módulo no se usará más.
+// Se conserva el código sin compilar. Para reactivarlo, definir el símbolo MARKETING en el .csproj.
+#if MARKETING
 namespace Repositories;
 
 using System.Data;
@@ -40,3 +43,4 @@ public sealed class MarketingRepo
         return await conn.QueryAsync<MarketingAudienciaDto>(sql, new { ids });
     }
 }
+#endif
