@@ -36,6 +36,7 @@ BEGIN
         UPDATE dbo.acompanante           SET paciente_id = @conservar WHERE paciente_id = @absorber;
         UPDATE dbo.contacto_emergencia   SET paciente_id = @conservar WHERE paciente_id = @absorber;
         UPDATE dbo.paciente_facturacion  SET paciente_id = @conservar WHERE paciente_id = @absorber;
+        UPDATE dbo.PacienteNotaPersonal  SET PacienteId  = @conservar WHERE PacienteId  = @absorber;   -- P20
 
         -- ── 1-a-1 puras (unique paciente_id): si el conservado ya tiene, descartar la del absorbido ──
         DELETE FROM dbo.antecedente_medico WHERE paciente_id = @absorber

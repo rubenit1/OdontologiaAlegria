@@ -56,15 +56,25 @@ public class EstadoCuentaRepo
                 pg.monto,
                 mp.nombre          AS metodo_pago,
                 ep.nombre          AS estado,
-                pg.referencia_externa
+                pg.referencia_externa,
+                ur.nombre_usuario  AS registrado_por,
+                ua.nombre_usuario  AS anulado_por,
+                pg.FechaAnulacion  AS fecha_anulacion
             FROM pago pg
             INNER JOIN metodo_pago mp ON pg.metodo_pago_id = mp.id
             INNER JOIN estado_pago ep ON pg.estado_pago_id = ep.id
             LEFT  JOIN plan_tratamiento pt ON pg.plan_id = pt.id
+            -- P20: quién registró y quién anuló (joins por llave primaria: no duplican filas)
+            LEFT  JOIN usuario ur ON ur.id = pg.registrado_por_usuario_id
+            LEFT  JOIN usuario ua ON ua.id = pg.AnuladoPorUsuarioId
             WHERE pg.paciente_id = @pacienteId
             ORDER BY pg.fecha_pago DESC, pg.id DESC",
             new { pacienteId })).AsList();
-        foreach (var p in dto.Pagos) p.FechaPago = HoraClinica.ALocal(p.FechaPago);   // se guarda en UTC
+        foreach (var p in dto.Pagos)
+        {
+            p.FechaPago      = HoraClinica.ALocal(p.FechaPago);        // se guarda en UTC
+            p.FechaAnulacion = HoraClinica.ALocal(p.FechaAnulacion);
+        }
 
         dto.TotalFacturado = dto.Planes.Sum(p => p.TotalFinal);
         dto.TotalPagado    = dto.Pagos
@@ -136,12 +146,16 @@ public class EstadoCuentaRepo
         }
     }
 
-    public async Task<bool> AnularPagoAsync(int pagoId)
+    // P20: guarda quién anuló y cuándo (UTC). COALESCE conserva al primero si se anula otra vez.
+    public async Task<bool> AnularPagoAsync(int pagoId, int usuarioId)
     {
         using var conn = new SqlConnection(_cs);
-        var filas = await conn.ExecuteAsync(
-            "UPDATE pago SET estado_pago_id = 2 WHERE id = @pagoId",
-            new { pagoId });
+        var filas = await conn.ExecuteAsync(@"
+            UPDATE pago SET estado_pago_id      = 2,
+                            AnuladoPorUsuarioId = COALESCE(AnuladoPorUsuarioId, @usuarioId),
+                            FechaAnulacion      = COALESCE(FechaAnulacion, GETDATE())
+            WHERE id = @pagoId",
+            new { pagoId, usuarioId });
         return filas > 0;
     }
 }

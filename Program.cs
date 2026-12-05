@@ -287,6 +287,7 @@ builder.Services.AddScoped<HonorariosRepo>();
 builder.Services.AddScoped<GerenciaRepo>();   // reportes de gerencia (P16): depende de HonorariosRepo
 builder.Services.AddSingleton<HonorariosPdfService>();
 builder.Services.AddScoped<ComisionesRepo>();
+builder.Services.AddScoped<NotasPersonalesRepo>();
 
 // ====================== CONFIGURAR LÍMITE DE ARCHIVOS (10 MB) ======================
 
