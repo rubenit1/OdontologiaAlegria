@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Caching.Memory;
 using System.Data;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -23,14 +24,23 @@ namespace AppOdontologia.Controllers
         // Hash dummy BCrypt (work factor 12) para anti-timing attack cuando el usuario no existe
         private const string DummyHash = "$2a$12$WNuGpFIl9FUm2rq.f7OiPuH6JlhTm7.d8zCRDW5N1DqgqE7G2OmWy";
 
-        private readonly MailService _mail;
+        private readonly DispositivoConfiable _dispositivo;
+        private readonly IMemoryCache _cache;
+        private readonly ColaRestablecerContrasena _colaRestablecer;
 
-        public AuthController(JwtService jwtService, RefreshTokenRepo refreshRepo, IConfiguration cfg, MailService mail)
+        // P22 (S-065): fallos por comprobante de dispositivo antes de bloquearlo, y por cuánto.
+        private const int FallosPorDispositivo = 5;
+        private static readonly TimeSpan BloqueoDispositivo = TimeSpan.FromMinutes(15);
+
+        public AuthController(JwtService jwtService, RefreshTokenRepo refreshRepo, IConfiguration cfg,
+            DispositivoConfiable dispositivo, IMemoryCache cache, ColaRestablecerContrasena colaRestablecer)
         {
             _jwtService = jwtService;
             _refreshRepo = refreshRepo;
             _cfg = cfg;
-            _mail = mail;
+            _dispositivo = dispositivo;
+            _cache = cache;
+            _colaRestablecer = colaRestablecer;
         }
 
         // ──────────────────────────────────────────────────────────
@@ -61,6 +71,13 @@ namespace AppOdontologia.Controllers
                     return Unauthorized(new { error = "Credenciales inválidas." });
                 }
 
+                // P22 (S-065): con un comprobante de dispositivo válido para este usuario no se
+                // mira el bloqueo de la cuenta (que cualquiera puede disparar). Los fallos se
+                // cuentan por comprobante, en memoria, y no suben el contador de la cuenta.
+                var comprobante = _dispositivo.ElValido(request.Dispositivos, usuario.Id, DateTimeOffset.UtcNow);
+                if (comprobante is not null)
+                    return await LoginConDispositivo(con, usuario, request.Password, comprobante);
+
                 // Verificar lockout
                 if (usuario.BloqueadoHasta.HasValue && usuario.BloqueadoHasta.Value > DateTime.UtcNow)
                 {
@@ -88,34 +105,69 @@ namespace AppOdontologia.Controllers
                     return Unauthorized(new { error = "Credenciales inválidas." });
                 }
 
-                // Login exitoso: resetear intentos
-                await con.ExecuteAsync("""
-                    UPDATE dbo.usuario
-                    SET intentos_fallidos = 0,
-                        bloqueado_hasta   = NULL
-                    WHERE id = @Id
-                    """, new { Id = usuario.Id });
-
-                // Generar access token (15 min) + refresh token (7 días)
-                var (accessToken, _) = _jwtService.GenerarToken(usuario);
-                var rawRefresh = RefreshTokenHelper.GenerarToken();
-                var refreshHash = RefreshTokenHelper.HashToken(rawRefresh);
-                var refreshExpiry = DateTime.UtcNow.AddDays(7);
-
-                await _refreshRepo.GuardarAsync(usuario.Id, refreshHash, refreshExpiry);
-
-                return Ok(new
-                {
-                    token = accessToken,
-                    refreshToken = rawRefresh,
-                    expiresIn = 900
-                });
+                return await LoginCorrecto(con, usuario);
             }
             catch
             {
                 return StatusCode(StatusCodes.Status500InternalServerError, new { error = "Error interno." });
             }
         }
+
+        // P22 (S-065): login desde un dispositivo de confianza.
+        private async Task<IActionResult> LoginConDispositivo(SqlConnection con, Usuario usuario, string password, string comprobante)
+        {
+            var llave = DispositivoConfiable.LlaveContador(comprobante);
+            var estado = _cache.Get<FallosDispositivo>(llave);
+
+            if (estado?.BloqueadoHasta is { } hasta && hasta > DateTimeOffset.UtcNow)
+            {
+                var restante = (int)(hasta - DateTimeOffset.UtcNow).TotalMinutes + 1;
+                return StatusCode(StatusCodes.Status429TooManyRequests,
+                    new { error = $"Cuenta bloqueada temporalmente. Intenta en {restante} minuto(s)." });
+            }
+
+            if (!BCrypt.Net.BCrypt.Verify(password, usuario.Password))
+            {
+                var fallos = (estado?.BloqueadoHasta is not null ? 0 : estado?.Fallos ?? 0) + 1;
+                var nuevo = fallos >= FallosPorDispositivo
+                    ? new FallosDispositivo(fallos, DateTimeOffset.UtcNow.Add(BloqueoDispositivo))
+                    : new FallosDispositivo(fallos, null);
+                _cache.Set(llave, nuevo, BloqueoDispositivo);
+                return Unauthorized(new { error = "Credenciales inválidas." });
+            }
+
+            _cache.Remove(llave);
+            return await LoginCorrecto(con, usuario);
+        }
+
+        // Login exitoso: resetear intentos de la cuenta, emitir tokens y un comprobante de dispositivo nuevo.
+        private async Task<IActionResult> LoginCorrecto(SqlConnection con, Usuario usuario)
+        {
+            await con.ExecuteAsync("""
+                UPDATE dbo.usuario
+                SET intentos_fallidos = 0,
+                    bloqueado_hasta   = NULL
+                WHERE id = @Id
+                """, new { Id = usuario.Id });
+
+            // Generar access token (15 min) + refresh token (7 días)
+            var (accessToken, _) = _jwtService.GenerarToken(usuario);
+            var rawRefresh = RefreshTokenHelper.GenerarToken();
+            var refreshHash = RefreshTokenHelper.HashToken(rawRefresh);
+            var refreshExpiry = DateTime.UtcNow.AddDays(7);
+
+            await _refreshRepo.GuardarAsync(usuario.Id, refreshHash, refreshExpiry);
+
+            return Ok(new
+            {
+                token = accessToken,
+                refreshToken = rawRefresh,
+                expiresIn = 900,
+                dispositivo = _dispositivo.Emitir(usuario.Id, DateTimeOffset.UtcNow)   // P22 (S-065)
+            });
+        }
+
+        private sealed record FallosDispositivo(int Fallos, DateTimeOffset? BloqueadoHasta);
 
         // ──────────────────────────────────────────────────────────
         // POST /api/auth/refresh
@@ -260,32 +312,12 @@ namespace AppOdontologia.Controllers
             if (string.IsNullOrWhiteSpace(request?.Email))
                 return BadRequest(new { error = "Correo requerido." });
 
-            // Siempre 200 para no revelar si el correo existe
-            try
-            {
-                var cs = _cfg.GetConnectionString("DefaultConnection");
-                using var con = new SqlConnection(cs);
-
-                var usuario = await con.QuerySingleOrDefaultAsync<(int Id, string Nombre)>(
-                    "SELECT id, nombre_usuario FROM dbo.usuario WHERE email = @Email AND estado = 1",  // la columna es estado (P15)
-                    new { Email = request.Email.Trim().ToLower() });
-
-                if (usuario.Id > 0)
-                {
-                    var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLower();
-                    var expira = DateTime.UtcNow.AddHours(1);
-
-                    await con.ExecuteAsync(
-                        "INSERT INTO dbo.password_reset_tokens (UsuarioId, Token, ExpiraEn) VALUES (@UsuarioId, @Token, @ExpiraEn)",
-                        new { UsuarioId = usuario.Id, Token = token, ExpiraEn = expira });
-
-                    var frontendUrl = _cfg["App:FrontendUrl"] ?? "http://localhost:4200";
-                    var resetUrl = $"{frontendUrl}/#/auth/reset-password?token={token}";
-
-                    await _mail.SendPasswordResetAsync(request.Email.Trim(), usuario.Nombre, resetUrl);
-                }
-            }
-            catch { /* silencioso — no revelar internals */ }
+            // P22 (S-070): no se toca la BD ni el correo aquí. El pedido va a una cola y lo
+            // procesa RestablecerContrasenaBackgroundService (con tope por cuenta y hora).
+            // Así la respuesta es la misma, y tarda lo mismo, exista o no el correo.
+            var correo = request.Email.Trim().ToLowerInvariant();
+            if (correo.Length <= 254)
+                _colaRestablecer.Encolar(correo);
 
             return Ok(new { message = "Si el correo existe en el sistema, recibirás un enlace para restablecer tu contraseña." });
         }

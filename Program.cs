@@ -38,6 +38,8 @@ int LimiteConfigurado(string clave, int porDefecto)
 var loginPorIp = LimiteConfigurado("LoginPorIp", 60);
 var refreshPorIp = LimiteConfigurado("RefreshPorIp", 600);
 var forgotPorIp = LimiteConfigurado("ForgotPorIp", 10);
+// P22 (S-070): tope de correos de "Olvidé mi contraseña" por cuenta y hora (se cuenta en la BD).
+var forgotPorCuentaHora = LimiteConfigurado("ForgotPorCuentaHora", 3);
 
 // La ventana deslizante de .NET 8 no da la metadata RetryAfter, y tras una ráfaga el cupo
 // se libera recién al pasar la ventana completa: por eso el aviso usa esta cota.
@@ -257,6 +259,16 @@ builder.Services.AddScoped<RefreshTokenRepo>();
 builder.Services.AddHttpClient<IGeminiService, GeminiService>();
 builder.Services.AddScoped<RecordatorioRepo>();
 builder.Services.AddHostedService<RecordatorioBackgroundService>();
+// P22 (S-070): "Olvidé mi contraseña" en segundo plano, para no revelar si el correo existe.
+builder.Services.AddSingleton<ColaRestablecerContrasena>();
+builder.Services.AddSingleton(new LimiteRestablecer(forgotPorCuentaHora));
+builder.Services.AddHostedService<RestablecerContrasenaBackgroundService>();
+// P22 (S-065): dispositivos de confianza. Clave propia opcional (Auth:ClaveDispositivo);
+// si no hay, se deriva de Jwt:Key: no hace falta configurar nada nuevo en Azure.
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton(new DispositivoConfiable(DispositivoConfiable.ClaveDesdeConfiguracion(
+    builder.Configuration["Auth:ClaveDispositivo"],
+    builder.Configuration["Jwt:Key"] ?? throw new InvalidOperationException("JWT Key is not configured."))));
 builder.Services.AddScoped<RecetaRepo>();
 builder.Services.AddSingleton<RecetaPdfService>();
 builder.Services.AddScoped<ReportesRepo>();
