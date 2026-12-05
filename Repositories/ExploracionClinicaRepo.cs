@@ -80,6 +80,8 @@ public sealed class ExploracionClinicaRepo
         parameters.Add("@requiere_odontologia_general", dto.RequiereOdontologiaGeneral);
         parameters.Add("@estudios_complementarios", dto.EstudiosComplementarios);
         parameters.Add("@notas_plan", dto.NotasPlan);
+        AgregarParametrosP19(parameters, dto.MordidaIds, dto.MordidaNotas, dto.Estudios,
+            dto.RequiereRmr, dto.RequiereCirugiaMaxilofacial, dto.RequiereArmonizacionOrofacial, dto.EspecialidadesNotas);
         parameters.Add("@creado_por_usuario_id", dto.CreadoPorUsuarioId);
 
         // Parámetro de SALIDA
@@ -169,6 +171,10 @@ public sealed class ExploracionClinicaRepo
         var tratamientos = (await multi.ReadAsync<OdontogramaTratamientoResult>()).ToList();
         var radiografias = (await multi.ReadAsync<DTOs.Radiografia.RadiografiaDto>()).ToList();
 
+        // P19: marcas de mordida y estudios (resultados 6 y 7)
+        exploracion.MordidaIds = (await multi.ReadAsync<int>()).ToList();
+        exploracion.Estudios = (await multi.ReadAsync<ExploracionEstudioDto>()).ToList();
+
         return new ExploracionCompletaResult
         {
             Exploracion = exploracion,
@@ -223,6 +229,8 @@ public sealed class ExploracionClinicaRepo
         parameters.Add("@requiere_odontologia_general", dto.RequiereOdontologiaGeneral);
         parameters.Add("@estudios_complementarios", dto.EstudiosComplementarios);
         parameters.Add("@notas_plan", dto.NotasPlan);
+        AgregarParametrosP19(parameters, dto.MordidaIds, dto.MordidaNotas, dto.Estudios,
+            dto.RequiereRmr, dto.RequiereCirugiaMaxilofacial, dto.RequiereArmonizacionOrofacial, dto.EspecialidadesNotas);
 
         // Parámetro de Auditoría (El que faltaba)
         parameters.Add("@usuario_modificacion_id", dto.ModificadoPorUsuarioId);
@@ -254,6 +262,44 @@ public sealed class ExploracionClinicaRepo
             commandType: CommandType.StoredProcedure);
 
         return Map(pm);
+    }
+
+    // ============================================================
+    // P19 (V10): mordida no excluyente, estudios y especialidades
+    // Lista null = no se envió: el SP no toca esas marcas.
+    // ============================================================
+    private static void AgregarParametrosP19(
+        DynamicParameters parameters,
+        List<int>? mordidaIds,
+        string? mordidaNotas,
+        List<ExploracionEstudioDto>? estudios,
+        bool? requiereRmr,
+        bool? requiereCirugiaMaxilofacial,
+        bool? requiereArmonizacionOrofacial,
+        string? especialidadesNotas)
+    {
+        parameters.Add("@mordida_notas", mordidaNotas);
+        parameters.Add("@requiere_rmr", requiereRmr);
+        parameters.Add("@requiere_cirugia_maxilofacial", requiereCirugiaMaxilofacial);
+        parameters.Add("@requiere_armonizacion_orofacial", requiereArmonizacionOrofacial);
+        parameters.Add("@especialidades_notas", especialidadesNotas);
+
+        var mordidasTable = new DataTable();
+        mordidasTable.Columns.Add("TipoMordidaId", typeof(int));
+        foreach (var id in (mordidaIds ?? new List<int>()).Distinct())
+            mordidasTable.Rows.Add(id);
+        parameters.Add("@mordidas", mordidasTable.AsTableValuedParameter("dbo.ExploracionMordidaTableType"));
+        parameters.Add("@mordidas_enviadas", mordidaIds is not null);
+
+        var estudiosTable = new DataTable();
+        estudiosTable.Columns.Add("EstudioComplementarioId", typeof(int));
+        estudiosTable.Columns.Add("EnClinica", typeof(bool));
+        estudiosTable.Columns.Add("Cantidad", typeof(int));
+        foreach (var e in (estudios ?? new List<ExploracionEstudioDto>())
+                     .GroupBy(x => x.EstudioComplementarioId).Select(g => g.Last()))
+            estudiosTable.Rows.Add(e.EstudioComplementarioId, (object?)e.EnClinica ?? DBNull.Value, e.Cantidad);
+        parameters.Add("@estudios", estudiosTable.AsTableValuedParameter("dbo.ExploracionEstudioTableType"));
+        parameters.Add("@estudios_enviados", estudios is not null);
     }
 
     // INITIALIZE FROM CITA (Snapshot del historial)

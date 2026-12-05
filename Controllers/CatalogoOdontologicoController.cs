@@ -68,6 +68,16 @@ public sealed class CatalogoOdontologicoController : ControllerBase
         return Ok(catalogo);
     }
 
+    // GET /api/catalogos-odontologicos/estudios-complementarios
+    // Catálogo clínico de solo lectura para la exploración (P19): basta [Authorize], como los demás.
+    [HttpGet("estudios-complementarios")]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(IEnumerable<EstudioComplementarioDto>))]
+    public async Task<ActionResult<IEnumerable<EstudioComplementarioDto>>> GetEstudiosComplementarios()
+    {
+        var catalogo = await _repo.ListarEstudiosComplementariosAsync();
+        return Ok(catalogo);
+    }
+
     // GET /api/catalogos-odontologicos/tipo-radiografia
     [HttpGet("tipo-radiografia")]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(IEnumerable<CatalogoSimpleDto>))]
